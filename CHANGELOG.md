@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- 纯本地工具收成 `src/core/kernel.ts`，构建时嵌入侧栏。Hash、AES、Base64 等与宿主共用一份实现
+- `devtools_list` 按动作声明参数；缺必填字段时 `devtools_run` 直接报错
+- JSON 树节点可复制路径（`$.a.b`、`$.items[0]`）
+- JSON↔YAML 仍只在宿主执行
+
 ## 0.1.3
 
 - JSON 格式化输出改为可折叠树视图，key 分层着色、value 按类型着色，适配浅色/暗色

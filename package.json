@@ -1,6 +1,6 @@
 {
   "name": "dsh-developer-tools",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "DeepSeek Harness plugin: developer utilities (JSON, timestamp, UUID, hash, AES, Base64, Diff, translate) with pinable sidebar tabs and agent tools.",
   "type": "module",
   "license": "MIT",
@@ -62,8 +62,9 @@
     }
   },
   "scripts": {
-    "build": "tsdown && node scripts/embed-diff.mjs",
-    "embed-diff": "node scripts/embed-diff.mjs",
+    "build": "tsdown && node scripts/embed-kernel.mjs",
+    "embed-kernel": "node scripts/embed-kernel.mjs",
+    "check": "node scripts/check-kernel.mjs",
     "prepare": "npm run build",
     "prepack": "npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",

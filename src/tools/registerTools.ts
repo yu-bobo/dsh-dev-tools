@@ -3,6 +3,8 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { TOOL_CATALOG, runTool, type RunArgs, type ToolId } from '../core/ops.js'
 import { translateText } from '../core/translate.js'
 
+const TOOL_IDS = TOOL_CATALOG.map((tool) => tool.id).join(' | ')
+
 function textOut(text: string) {
   return text
 }
@@ -15,7 +17,7 @@ export function registerTools(ctx: Context): void {
     defineTool({
       name: 'devtools_list',
       description:
-        '列出 dsh-developer-tools 可用的本地小工具与动作（JSON/时间戳/UUID/Base64/Hash/AES/Diff 等）。自然语言翻译不在此列表，请调用 devtools_translate。',
+        '列出 dsh-developer-tools 的本地工具。每个 action 带 params：required 为 true 的字段必须传给 devtools_run，缺了会直接报错。自然语言翻译不在此列表，请调用 devtools_translate。',
       parameters: {},
       output: {
         schema: { type: 'string' },
@@ -34,21 +36,21 @@ export function registerTools(ctx: Context): void {
     defineTool({
       name: 'devtools_run',
       description:
-        '运行 dsh-developer-tools 中的某个本地开发者工具。tool + action 见 devtools_list；常见：json/format、timestamp/now、uuid/v4、base64/encode、hash/sha256、aes/encrypt、diff/compare。翻译请调用 devtools_translate，不要把 translate 当作这里的 tool。',
+        '运行 dsh-developer-tools 中的某个本地开发者工具。先看 devtools_list：每个 action 的 params 里 required 为 true 的字段必须传，缺了会返回 ERROR，不要猜。常见：json/format、timestamp/now、uuid/v4、base64/encode、hash/sha256、aes/encrypt、diff/compare。翻译请调用 devtools_translate。',
       parameters: {
         tool: {
           type: 'string',
           required: true,
-          description: `工具 id：${TOOL_CATALOG.map((t) => t.id).join(' | ')}`
+          description: `工具 id：${TOOL_IDS}`
         },
         action: {
           type: 'string',
           required: true,
-          description: '动作名，见对应工具的 actions'
+          description: '动作 id，见 devtools_list 里该工具的 actions[].id'
         },
-        input: { type: 'string', description: '输入文本（多数动作需要；diff 为左侧原文）' },
-        inputB: { type: 'string', description: 'diff 右侧对比文本' },
-        key: { type: 'string', description: '密钥/口令（hash hmac、aes 需要）' },
+        input: { type: 'string', description: '输入文本。多数动作必填；timestamp/now 与 uuid/v4 不需要；diff/compare 为左侧，允许空字符串' },
+        inputB: { type: 'string', description: 'diff/compare 的右侧文本，允许空字符串' },
+        key: { type: 'string', description: 'hash/hmac_sha256 与 aes/encrypt、aes/decrypt 必填。只用于当场计算，不要写入持久配置' },
         count: { type: 'number', description: 'uuid 批量数量，1–100' },
         unit: { type: 'string', description: 'timestamp 单位：s | ms' },
         fromBase: { type: 'number', description: 'number-base 源进制 2–36' },
@@ -71,7 +73,7 @@ export function registerTools(ctx: Context): void {
             fromBase: args.fromBase == null ? undefined : Number(args.fromBase),
             toBase: args.toBase == null ? undefined : Number(args.toBase)
           }
-          return textOut(runTool(runArgs))
+          return textOut(await runTool(runArgs))
         } catch (e: any) {
           return textOut(`ERROR: ${e?.message || e}`)
         }

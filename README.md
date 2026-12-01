@@ -34,12 +34,16 @@ dsh plugin --profile desktop add dsh-developer-tools
 
 翻译走宿主当前默认模型（账号登录一般是 `deepseek-account`），不另备翻译密钥，会消耗 token。侧栏与 `devtools_translate` 共用 `POST /dev-tools/translate`。单次最多 12000 字。
 
+JSON 格式化结果是可折叠树，节点上可以复制路径（`$.user.name`、`$.items[0]`）。
+
+纯本地工具（JSON 格式化、Hash、AES、Diff 等）只有一份实现：`src/core/kernel.ts`。侧栏构建时嵌入它，Agent 的 `devtools_run` 调用同一份。JSON↔YAML 依赖 `yaml` 包，只在宿主执行。AES 口令只参与当场计算，不写入配置。
+
 ### Agent 工具
 
 | 工具 | 说明 |
 |------|------|
-| `devtools_list` | 列出本地工具与动作 |
-| `devtools_run` | 执行 `tool` + `action`（如 `json`/`format`） |
+| `devtools_list` | 列出本地工具、动作，以及每个动作的必填参数 |
+| `devtools_run` | 执行 `tool` + `action`（如 `json`/`format`）。缺必填参数会报错 |
 | `devtools_translate` | 用宿主模型翻译（`input` + `target`，可选 `source`） |
 
 示例：
@@ -64,7 +68,8 @@ npm run dev   # watch host bundle
 
 - 宿主逻辑：`src/` → `lib/`（tsdown）
 - 浏览器 UI：手写 `client.js`（`window.__ModuleLoader__`）
-- Diff 算法唯一源：`src/core/diff.ts`（宿主直接引用；`npm run build` 时嵌入侧栏）
+- 本地算法唯一源：`src/core/kernel.ts`（含 `src/core/diff.ts`）。`npm run build` 嵌入侧栏
+- `npm run check` 对照 Node crypto 核对哈希、编解码，以及旧 AES 密文还能解
 
 ## License
 

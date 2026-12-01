@@ -1,6 +1,7 @@
 /**
  * Dev Tools browser UI: pinable tool tabs + manage panel.
- * Local transforms run in the page. Translation posts to the host model route.
+ * Local transforms call the embedded kernel (src/core/kernel.ts).
+ * Translation posts to the host model route.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-developer-tools',
@@ -200,7 +201,8 @@ window.__ModuleLoader__.load({
         expandAll: 'Expand all',
         collapseAll: 'Collapse all',
         jsonKeys: '{n} keys',
-        jsonItems: '{n} items'
+        jsonItems: '{n} items',
+        copyPath: 'Copy path'
       },
       zh: {
         panelLabel: '开发工具',
@@ -278,7 +280,8 @@ window.__ModuleLoader__.load({
         expandAll: '全部展开',
         collapseAll: '全部折叠',
         jsonKeys: '{n} 个键',
-        jsonItems: '{n} 项'
+        jsonItems: '{n} 项',
+        copyPath: '复制路径'
       }
     }
 
@@ -428,8 +431,9 @@ window.__ModuleLoader__.load({
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 10px 12px;
-        padding: 2px 2px 0;
+        gap: 12px 16px;
+        padding: 0 0 12px;
+        border-bottom: 1px solid var(--dsh-dt-border);
       }
       .dsh-dt-hero-identity {
         display: flex;
@@ -489,12 +493,26 @@ window.__ModuleLoader__.load({
         justify-content: flex-end;
         margin-left: auto;
         max-width: 100%;
+        flex: 1 1 280px;
       }
-      .dsh-dt-chiprow, .dsh-dt-actions {
+      .dsh-dt-actions {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
         align-items: center;
+      }
+      /* 主操作收成一组：次要在左，主按钮在最右，窄宽时整组换行 */
+      .dsh-dt-chiprow {
+        display: inline-flex;
+        flex-flow: row wrap;
+        justify-content: flex-start;
+        align-items: center;
+        gap: 2px;
+        max-width: 100%;
+        padding: 2px;
+        border: 1px solid var(--dsh-dt-border);
+        border-radius: 10px;
+        background: var(--dsh-dt-soft);
       }
       .dsh-dt-meta {
         color: var(--dsw-alias-label-secondary);
@@ -717,34 +735,40 @@ window.__ModuleLoader__.load({
         border: 1px solid var(--dsh-dt-border);
         background: var(--dsw-alias-bg-layer-1, transparent);
         color: var(--dsw-alias-label-primary);
-        border-radius: 999px;
-        height: 30px;
+        border-radius: 8px;
+        height: 32px;
         padding: 0 12px;
         cursor: pointer;
         font-size: 12px;
         font-weight: 500;
+        position: relative;
         display: inline-flex;
+        flex: 0 0 auto;
         align-items: center;
         justify-content: center;
         gap: 6px;
+        margin: 0;
         white-space: nowrap;
-        transition: transform .12s var(--dsh-dt-ease), background .16s var(--dsh-dt-ease), border-color .16s var(--dsh-dt-ease), box-shadow .16s var(--dsh-dt-ease);
+        transition: background .16s var(--dsh-dt-ease), border-color .16s var(--dsh-dt-ease), color .16s var(--dsh-dt-ease), filter .16s var(--dsh-dt-ease);
       }
       .dsh-dt-btn:hover {
         background: var(--dsh-dt-soft-2);
         border-color: var(--dsh-dt-border-strong);
       }
-      .dsh-dt-btn:active { transform: translateY(1px); }
+      .dsh-dt-btn:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+        outline-offset: 1px;
+      }
       .dsh-dt-btn[data-primary="1"] {
         background: var(--dsw-alias-brand-primary);
         border-color: transparent;
         color: #fff;
-        box-shadow: 0 6px 16px color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent);
       }
       .dsh-dt-btn[data-primary="1"]:hover {
-        filter: brightness(1.05);
+        filter: brightness(1.06);
         background: var(--dsw-alias-brand-primary);
       }
+      .dsh-dt-btn[data-primary="1"]:active { filter: brightness(0.94); }
       .dsh-dt-btn[data-ghost="1"] {
         background: transparent;
       }
@@ -753,7 +777,54 @@ window.__ModuleLoader__.load({
         background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
         color: var(--dsw-alias-brand-primary);
       }
-      .dsh-dt-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+      .dsh-dt-btn:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+      .dsh-dt-chiprow > .dsh-dt-btn {
+        border: 0;
+        border-radius: 7px;
+        height: 26px;
+        flex: 0 0 auto;
+        background: transparent;
+        box-shadow: none;
+      }
+      .dsh-dt-chiprow > .dsh-dt-btn:hover {
+        background: color-mix(in srgb, var(--dsw-alias-label-primary, #111) 6%, transparent);
+      }
+      .dsh-dt-chiprow > .dsh-dt-btn[data-primary="1"] {
+        background: var(--dsw-alias-brand-primary);
+        color: #fff;
+      }
+      .dsh-dt-chiprow > .dsh-dt-btn[data-primary="1"]:hover {
+        background: var(--dsw-alias-brand-primary);
+        filter: brightness(1.06);
+      }
+      .dsh-dt-chiprow > .dsh-dt-btn:focus-visible {
+        outline-offset: -2px;
+        z-index: 1;
+      }
+      .dsh-dt-chiprow:has(> .dsh-dt-btn:only-child) {
+        border: 0;
+        background: transparent;
+        padding: 0;
+      }
+      .dsh-dt-chiprow:has(> .dsh-dt-btn:only-child) > .dsh-dt-btn {
+        height: 32px;
+        border-radius: 8px;
+      }
+      .dsh-dt-pane-head .dsh-dt-actions { gap: 4px; }
+      .dsh-dt-pane-head .dsh-dt-btn,
+      .dsh-dt-diff-pane .dsh-dt-pane-head .dsh-dt-btn {
+        height: 26px;
+        padding: 0 8px;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+        font-weight: 500;
+      }
+      .dsh-dt-pane-head .dsh-dt-btn:hover {
+        color: var(--dsw-alias-label-primary);
+        background: var(--dsh-dt-soft-2);
+        border-color: var(--dsh-dt-border);
+      }
 
       .dsh-dt-section {
         display: flex;
@@ -1278,6 +1349,22 @@ window.__ModuleLoader__.load({
       .dsh-dt-root[data-scheme="dark"] .dsh-dt-json-val[data-kind="number"] { color: #fdba74; }
       .dsh-dt-root[data-scheme="dark"] .dsh-dt-json-val[data-kind="boolean"] { color: #d8b4fe; }
       .dsh-dt-root[data-scheme="dark"] .dsh-dt-json-val[data-kind="null"] { color: #94a3b8; }
+      .dsh-dt-json-path {
+        margin-left: 6px;
+        flex: 0 0 auto;
+        border: 0;
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+        cursor: pointer;
+        padding: 0 2px;
+        font: inherit;
+        font-size: 11px;
+        line-height: 18px;
+        opacity: 0.4;
+        border-radius: 4px;
+      }
+      .dsh-dt-json-line:hover .dsh-dt-json-path,
+      .dsh-dt-json-path:focus-visible { opacity: 1; }
     `
 
     function isToolId(id) {
@@ -1331,250 +1418,10 @@ window.__ModuleLoader__.load({
       workspaceMem[toolId] = Object.assign({}, prev, patch)
     }
 
-    function uuidV4() {
-      if (crypto.randomUUID) return crypto.randomUUID()
-      const buf = new Uint8Array(16)
-      crypto.getRandomValues(buf)
-      buf[6] = (buf[6] & 0x0f) | 0x40
-      buf[8] = (buf[8] & 0x3f) | 0x80
-      const hex = [...buf].map((b) => b.toString(16).padStart(2, '0')).join('')
-      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-    }
-
-    async function shaDigest(algo, text) {
-      const map = { sha1: 'SHA-1', sha256: 'SHA-256', sha512: 'SHA-512' }
-      const name = map[algo]
-      if (!name) throw new Error('unsupported algo in browser: ' + algo)
-      const buf = await crypto.subtle.digest(name, new TextEncoder().encode(text))
-      return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
-    }
-
-    // 简易 MD5（浏览器无 WebCrypto MD5）
-    function md5(str) {
-      function cmn(q, a, b, x, s, t) {
-        a = (a + q + x + t) | 0
-        return (((a << s) | (a >>> (32 - s))) + b) | 0
-      }
-      function ff(a, b, c, d, x, s, t) { return cmn((b & c) | (~b & d), a, b, x, s, t) }
-      function gg(a, b, c, d, x, s, t) { return cmn((b & d) | (c & ~d), a, b, x, s, t) }
-      function hh(a, b, c, d, x, s, t) { return cmn(b ^ c ^ d, a, b, x, s, t) }
-      function ii(a, b, c, d, x, s, t) { return cmn(c ^ (b | ~d), a, b, x, s, t) }
-      function toUtf8(s) {
-        return unescape(encodeURIComponent(s))
-      }
-      const msg = toUtf8(str)
-      const n = msg.length
-      const words = []
-      for (let i = 0; i < n; i++) words[i >> 2] |= msg.charCodeAt(i) << ((i % 4) * 8)
-      words[n >> 2] |= 0x80 << ((n % 4) * 8)
-      const bitLen = n * 8
-      words[(((bitLen + 64) >>> 9) << 4) + 14] = bitLen
-      let a = 1732584193, b = -271733879, c = -1732584194, d = 271733878
-      for (let i = 0; i < words.length; i += 16) {
-        const oa = a, ob = b, oc = c, od = d
-        a = ff(a, b, c, d, words[i + 0], 7, -680876936)
-        d = ff(d, a, b, c, words[i + 1], 12, -389564586)
-        c = ff(c, d, a, b, words[i + 2], 17, 606105819)
-        b = ff(b, c, d, a, words[i + 3], 22, -1044525330)
-        a = ff(a, b, c, d, words[i + 4], 7, -176418897)
-        d = ff(d, a, b, c, words[i + 5], 12, 1200080426)
-        c = ff(c, d, a, b, words[i + 6], 17, -1473231341)
-        b = ff(b, c, d, a, words[i + 7], 22, -45705983)
-        a = ff(a, b, c, d, words[i + 8], 7, 1770035416)
-        d = ff(d, a, b, c, words[i + 9], 12, -1958414417)
-        c = ff(c, d, a, b, words[i + 10], 17, -42063)
-        b = ff(b, c, d, a, words[i + 11], 22, -1990404162)
-        a = ff(a, b, c, d, words[i + 12], 7, 1804603682)
-        d = ff(d, a, b, c, words[i + 13], 12, -40341101)
-        c = ff(c, d, a, b, words[i + 14], 17, -1502002290)
-        b = ff(b, c, d, a, words[i + 15], 22, 1236535329)
-        a = gg(a, b, c, d, words[i + 1], 5, -165796510)
-        d = gg(d, a, b, c, words[i + 6], 9, -1069501632)
-        c = gg(c, d, a, b, words[i + 11], 14, 643717713)
-        b = gg(b, c, d, a, words[i + 0], 20, -373897302)
-        a = gg(a, b, c, d, words[i + 5], 5, -701558691)
-        d = gg(d, a, b, c, words[i + 10], 9, 38016083)
-        c = gg(c, d, a, b, words[i + 15], 14, -660478335)
-        b = gg(b, c, d, a, words[i + 4], 20, -405537848)
-        a = gg(a, b, c, d, words[i + 9], 5, 568446438)
-        d = gg(d, a, b, c, words[i + 14], 9, -1019803690)
-        c = gg(c, d, a, b, words[i + 3], 14, -187363961)
-        b = gg(b, c, d, a, words[i + 8], 20, 1163531501)
-        a = gg(a, b, c, d, words[i + 13], 5, -1444681467)
-        d = gg(d, a, b, c, words[i + 2], 9, -51403784)
-        c = gg(c, d, a, b, words[i + 7], 14, 1735328473)
-        b = gg(b, c, d, a, words[i + 12], 20, -1926607734)
-        a = hh(a, b, c, d, words[i + 5], 4, -378558)
-        d = hh(d, a, b, c, words[i + 8], 11, -2022574463)
-        c = hh(c, d, a, b, words[i + 11], 16, 1839030562)
-        b = hh(b, c, d, a, words[i + 14], 23, -35309556)
-        a = hh(a, b, c, d, words[i + 1], 4, -1530992060)
-        d = hh(d, a, b, c, words[i + 4], 11, 1272893353)
-        c = hh(c, d, a, b, words[i + 7], 16, -155497632)
-        b = hh(b, c, d, a, words[i + 10], 23, -1094730640)
-        a = hh(a, b, c, d, words[i + 13], 4, 681279174)
-        d = hh(d, a, b, c, words[i + 0], 11, -358537222)
-        c = hh(c, d, a, b, words[i + 3], 16, -722521979)
-        b = hh(b, c, d, a, words[i + 6], 23, 76029189)
-        a = hh(a, b, c, d, words[i + 9], 4, -640364487)
-        d = hh(d, a, b, c, words[i + 12], 11, -421815835)
-        c = hh(c, d, a, b, words[i + 15], 16, 530742520)
-        b = hh(b, c, d, a, words[i + 2], 23, -995338651)
-        a = ii(a, b, c, d, words[i + 0], 6, -198630844)
-        d = ii(d, a, b, c, words[i + 7], 10, 1126891415)
-        c = ii(c, d, a, b, words[i + 14], 15, -1416354905)
-        b = ii(b, c, d, a, words[i + 5], 21, -57434055)
-        a = ii(a, b, c, d, words[i + 12], 6, 1700485571)
-        d = ii(d, a, b, c, words[i + 3], 10, -1894986606)
-        c = ii(c, d, a, b, words[i + 10], 15, -1051523)
-        b = ii(b, c, d, a, words[i + 1], 21, -2054922799)
-        a = ii(a, b, c, d, words[i + 8], 6, 1873313359)
-        d = ii(d, a, b, c, words[i + 15], 10, -30611744)
-        c = ii(c, d, a, b, words[i + 6], 15, -1560198380)
-        b = ii(b, c, d, a, words[i + 13], 21, 1309151649)
-        a = ii(a, b, c, d, words[i + 4], 6, -145523070)
-        d = ii(d, a, b, c, words[i + 11], 10, -1120210379)
-        c = ii(c, d, a, b, words[i + 2], 15, 718787259)
-        b = ii(b, c, d, a, words[i + 9], 21, -343485551)
-        a = (a + oa) | 0; b = (b + ob) | 0; c = (c + oc) | 0; d = (d + od) | 0
-      }
-      function rhex(n) {
-        let s = ''
-        for (let j = 0; j < 4; j++) s += ((n >> (j * 8)) & 0xff).toString(16).padStart(2, '0')
-        return s
-      }
-      return rhex(a) + rhex(b) + rhex(c) + rhex(d)
-    }
-
-    async function hmacSha256(key, text) {
-      const enc = new TextEncoder()
-      const cryptoKey = await crypto.subtle.importKey(
-        'raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
-      )
-      const sig = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(text))
-      return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('')
-    }
-
-    async function deriveAesKey(passphrase, salt) {
-      const enc = new TextEncoder()
-      const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey'])
-      return crypto.subtle.deriveKey(
-        { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
-        base,
-        { name: 'AES-GCM', length: 256 },
-        false,
-        ['encrypt', 'decrypt']
-      )
-    }
-
-    function b64encodeBytes(bytes) {
-      let s = ''
-      bytes.forEach((b) => { s += String.fromCharCode(b) })
-      return btoa(s)
-    }
-
-    function b64decodeBytes(b64) {
-      const bin = atob(b64.trim())
-      const out = new Uint8Array(bin.length)
-      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
-      return out
-    }
-
-    // 布局与 Node 端一致：salt(16) + iv(12) + tag(16) + ciphertext
-    async function aesEncrypt(plain, passphrase) {
-      const salt = crypto.getRandomValues(new Uint8Array(16))
-      const iv = crypto.getRandomValues(new Uint8Array(12))
-      const key = await deriveAesKey(passphrase, salt)
-      const cipher = new Uint8Array(await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv },
-        key,
-        new TextEncoder().encode(plain)
-      ))
-      const tag = cipher.subarray(cipher.length - 16)
-      const enc = cipher.subarray(0, cipher.length - 16)
-      const packed = new Uint8Array(16 + 12 + 16 + enc.length)
-      packed.set(salt, 0)
-      packed.set(iv, 16)
-      packed.set(tag, 28)
-      packed.set(enc, 44)
-      return b64encodeBytes(packed)
-    }
-
-    async function aesDecrypt(payload, passphrase) {
-      const buf = b64decodeBytes(payload)
-      if (buf.length < 16 + 12 + 16) throw new Error('ciphertext too short')
-      const salt = buf.subarray(0, 16)
-      const iv = buf.subarray(16, 28)
-      const tag = buf.subarray(28, 44)
-      const enc = buf.subarray(44)
-      const data = new Uint8Array(enc.length + tag.length)
-      data.set(enc, 0)
-      data.set(tag, enc.length)
-      const key = await deriveAesKey(passphrase, salt)
-      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data)
-      return new TextDecoder().decode(plain)
-    }
-
-    function toCamel(s, pascal) {
-      const parts = s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[^a-zA-Z0-9]+/).filter(Boolean)
-      return parts.map((p, i) => {
-        const lower = p.toLowerCase()
-        if (i === 0 && !pascal) return lower
-        return lower.charAt(0).toUpperCase() + lower.slice(1)
-      }).join('')
-    }
-
-    function toSnake(s, sep) {
-      return s
-        .replace(/([a-z0-9])([A-Z])/g, '$1' + sep + '$2')
-        .replace(/[^a-zA-Z0-9]+/g, sep)
-        .replace(new RegExp(sep + '+', 'g'), sep)
-        .replace(new RegExp('^' + sep + '|' + sep + '$', 'g'), '')
-        .toLowerCase()
-    }
-
-    function decodeJwt(token) {
-      const parts = token.trim().split('.')
-      if (parts.length < 2) throw new Error('invalid JWT')
-      const dec = (p) => {
-        const b64 = p.replace(/-/g, '+').replace(/_/g, '/')
-        const pad = b64 + '='.repeat((4 - (b64.length % 4)) % 4)
-        return decodeURIComponent(escape(atob(pad)))
-      }
-      return JSON.stringify({
-        header: JSON.parse(dec(parts[0])),
-        payload: JSON.parse(dec(parts[1])),
-        signature: parts[2] || null
-      }, null, 2)
-    }
-
-    function convertBase(raw, fromBase, toBase) {
-      const digits = '0123456789abcdefghijklmnopqrstuvwxyz'
-      let neg = false
-      let body = String(raw).trim().toLowerCase()
-      if (body.startsWith('-')) { neg = true; body = body.slice(1) }
-      if (!body) throw new Error('empty number')
-      let value = 0n
-      for (const ch of body) {
-        const d = digits.indexOf(ch)
-        if (d < 0 || d >= fromBase) throw new Error('invalid digit "' + ch + '"')
-        value = value * BigInt(fromBase) + BigInt(d)
-      }
-      if (value === 0n) return '0'
-      if (toBase === 10) return (neg ? '-' : '') + value.toString(10)
-      let out = ''
-      let v = value
-      while (v > 0n) {
-        out = digits[Number(v % BigInt(toBase))] + out
-        v = v / BigInt(toBase)
-      }
-      return neg ? '-' + out : out
-    }
-
-    /* __DIFF_SHARED_START__ */
-// generated from src/core/diff.ts — do not edit
+    /* __KERNEL_SHARED_START__ */
+// generated from src/core/kernel.ts — do not edit
 "use strict";
-var __DSH_DT_DIFF__ = (() => {
+var __DSH_DT_KERNEL__ = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
   var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -1593,13 +1440,188 @@ var __DSH_DT_DIFF__ = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // src/core/diff.ts
-  var diff_exports = {};
-  __export(diff_exports, {
+  // src/core/kernel.ts
+  var kernel_exports = {};
+  __export(kernel_exports, {
     foldDiffLines: () => foldDiffLines,
     lineDiff: () => lineDiff,
+    runTool: () => runTool,
     toUnifiedDiff: () => toUnifiedDiff
   });
+
+  // src/core/catalog.ts
+  function req(name, description) {
+    return { name, required: true, description };
+  }
+  function opt(name, description) {
+    return { name, required: false, description };
+  }
+  var TEXT = req("input", "Input text");
+  var UNIT = opt("unit", "s or ms; omitted means s. 13-digit values are treated as milliseconds");
+  var KEY = req("key", "Secret used only for this call");
+  var TOOL_CATALOG = [
+    {
+      id: "json",
+      summary: "JSON format/minify/validate and JSON\u2194YAML",
+      actions: [
+        { id: "format", summary: "Pretty-print JSON", params: [TEXT] },
+        { id: "minify", summary: "Minify JSON", params: [TEXT] },
+        { id: "validate", summary: 'Return "valid" or throw', params: [TEXT] },
+        { id: "to_yaml", summary: "JSON to YAML", params: [TEXT], hostOnly: true },
+        { id: "from_yaml", summary: "YAML to JSON", params: [TEXT], hostOnly: true }
+      ]
+    },
+    {
+      id: "timestamp",
+      summary: "Unix timestamp \u2194 datetime (ms/s)",
+      actions: [
+        { id: "now", summary: "Current time as unix seconds, milliseconds, ISO, and local", params: [] },
+        { id: "to_datetime", summary: "Unix timestamp to datetime fields", params: [TEXT, UNIT] },
+        { id: "to_unix", summary: "Datetime or unix number to unix timestamp", params: [TEXT, UNIT] }
+      ]
+    },
+    {
+      id: "uuid",
+      summary: "Generate UUID v4 (batch)",
+      actions: [
+        {
+          id: "v4",
+          summary: "UUID v4, one per line",
+          params: [opt("count", "How many, 1\u2013100; omitted means 1")]
+        }
+      ]
+    },
+    {
+      id: "base64",
+      summary: "Base64 encode/decode (utf8)",
+      actions: [
+        { id: "encode", summary: "UTF-8 to Base64", params: [TEXT] },
+        { id: "decode", summary: "Base64 to UTF-8", params: [TEXT] }
+      ]
+    },
+    {
+      id: "url",
+      summary: "URL encode/decode component",
+      actions: [
+        { id: "encode", summary: "encodeURIComponent", params: [TEXT] },
+        { id: "decode", summary: "decodeURIComponent", params: [TEXT] }
+      ]
+    },
+    {
+      id: "hash",
+      summary: "Message digest / HMAC",
+      actions: [
+        { id: "md5", summary: "MD5 hex", params: [TEXT] },
+        { id: "sha1", summary: "SHA-1 hex", params: [TEXT] },
+        { id: "sha256", summary: "SHA-256 hex", params: [TEXT] },
+        { id: "sha512", summary: "SHA-512 hex", params: [TEXT] },
+        { id: "hmac_sha256", summary: "HMAC-SHA256 hex", params: [TEXT, KEY] }
+      ]
+    },
+    {
+      id: "aes",
+      summary: "AES-256-GCM with PBKDF2 passphrase",
+      actions: [
+        { id: "encrypt", summary: "Encrypt to base64 (salt+iv+tag+ciphertext)", params: [TEXT, KEY] },
+        { id: "decrypt", summary: "Decrypt that base64 payload", params: [TEXT, KEY] }
+      ]
+    },
+    {
+      id: "hex",
+      summary: "UTF-8 \u2194 hex",
+      actions: [
+        { id: "to_hex", summary: "UTF-8 to hex", params: [TEXT] },
+        { id: "from_hex", summary: "Hex to UTF-8", params: [TEXT] }
+      ]
+    },
+    {
+      id: "jwt",
+      summary: "Decode JWT header/payload (no verify)",
+      actions: [{ id: "decode", summary: "Decode header and payload; signature is not verified", params: [TEXT] }]
+    },
+    {
+      id: "text-case",
+      summary: "Case conversion",
+      actions: [
+        { id: "camel", summary: "camelCase", params: [TEXT] },
+        { id: "pascal", summary: "PascalCase", params: [TEXT] },
+        { id: "snake", summary: "snake_case", params: [TEXT] },
+        { id: "kebab", summary: "kebab-case", params: [TEXT] },
+        { id: "upper", summary: "UPPER CASE", params: [TEXT] },
+        { id: "lower", summary: "lower case", params: [TEXT] },
+        { id: "title", summary: "Title Case", params: [TEXT] }
+      ]
+    },
+    {
+      id: "number-base",
+      summary: "Convert integer between bases 2\u201336",
+      actions: [
+        {
+          id: "convert",
+          summary: "Convert an integer",
+          params: [
+            TEXT,
+            opt("fromBase", "Source base 2\u201336; omitted means 10"),
+            opt("toBase", "Target base 2\u201336; omitted means 16")
+          ]
+        }
+      ]
+    },
+    {
+      id: "query-string",
+      summary: "Query string \u2194 JSON object",
+      actions: [
+        { id: "parse", summary: "Query string to JSON", params: [TEXT] },
+        { id: "stringify", summary: "JSON object to query string", params: [TEXT] }
+      ]
+    },
+    {
+      id: "diff",
+      summary: "Line-based text diff (unified)",
+      actions: [
+        {
+          id: "compare",
+          summary: "Unified diff. Empty strings are allowed",
+          params: [
+            opt("input", "Left text"),
+            opt("inputB", "Right text")
+          ]
+        }
+      ]
+    }
+  ];
+  function resolveAction(toolId, actionId) {
+    const tool = TOOL_CATALOG.find((item) => item.id === toolId);
+    if (!tool) throw new Error(`unknown tool: ${toolId}`);
+    const action = tool.actions.find((item) => item.id === actionId);
+    if (!action) {
+      throw new Error(`unknown action "${actionId}" for ${toolId}; allowed: ${tool.actions.map((item) => item.id).join(", ")}`);
+    }
+    return { tool, action };
+  }
+  function missingParams(action, args) {
+    const missing = [];
+    for (const param of action.params) {
+      if (!param.required) continue;
+      const value = args[param.name];
+      if (param.name === "key") {
+        if (value == null || String(value) === "") missing.push(param.name);
+        continue;
+      }
+      if (value == null) missing.push(param.name);
+    }
+    return missing;
+  }
+  function assertArgs(args) {
+    const found = resolveAction(String(args.tool || ""), String(args.action || ""));
+    const missing = missingParams(found.action, args);
+    if (missing.length) {
+      throw new Error(`missing required parameter "${missing.join(", ")}" for ${found.tool.id}/${found.action.id}`);
+    }
+    return found;
+  }
+
+  // src/core/diff.ts
   function splitLines(text) {
     if (text === "") return [];
     return String(text).split("\n");
@@ -1737,12 +1759,455 @@ var __DSH_DT_DIFF__ = (() => {
     }
     return out;
   }
-  return __toCommonJS(diff_exports);
+
+  // src/core/md5.ts
+  function cmn(q, a, b, x, s, t) {
+    a = a + q + x + t | 0;
+    return (a << s | a >>> 32 - s) + b | 0;
+  }
+  function ff(a, b, c, d, x, s, t) {
+    return cmn(b & c | ~b & d, a, b, x, s, t);
+  }
+  function gg(a, b, c, d, x, s, t) {
+    return cmn(b & d | c & ~d, a, b, x, s, t);
+  }
+  function hh(a, b, c, d, x, s, t) {
+    return cmn(b ^ c ^ d, a, b, x, s, t);
+  }
+  function ii(a, b, c, d, x, s, t) {
+    return cmn(c ^ (b | ~d), a, b, x, s, t);
+  }
+  function md5(str) {
+    const msg = new TextEncoder().encode(str);
+    const n = msg.length;
+    const words = [];
+    for (let i = 0; i < n; i++) words[i >> 2] = (words[i >> 2] ?? 0) | msg[i] << i % 4 * 8;
+    words[n >> 2] = (words[n >> 2] ?? 0) | 128 << n % 4 * 8;
+    const bitLen = n * 8;
+    words[(bitLen + 64 >>> 9 << 4) + 14] = bitLen;
+    let a = 1732584193;
+    let b = -271733879;
+    let c = -1732584194;
+    let d = 271733878;
+    for (let i = 0; i < words.length; i += 16) {
+      const oa = a;
+      const ob = b;
+      const oc = c;
+      const od = d;
+      const w = (j) => words[i + j] ?? 0;
+      a = ff(a, b, c, d, w(0), 7, -680876936);
+      d = ff(d, a, b, c, w(1), 12, -389564586);
+      c = ff(c, d, a, b, w(2), 17, 606105819);
+      b = ff(b, c, d, a, w(3), 22, -1044525330);
+      a = ff(a, b, c, d, w(4), 7, -176418897);
+      d = ff(d, a, b, c, w(5), 12, 1200080426);
+      c = ff(c, d, a, b, w(6), 17, -1473231341);
+      b = ff(b, c, d, a, w(7), 22, -45705983);
+      a = ff(a, b, c, d, w(8), 7, 1770035416);
+      d = ff(d, a, b, c, w(9), 12, -1958414417);
+      c = ff(c, d, a, b, w(10), 17, -42063);
+      b = ff(b, c, d, a, w(11), 22, -1990404162);
+      a = ff(a, b, c, d, w(12), 7, 1804603682);
+      d = ff(d, a, b, c, w(13), 12, -40341101);
+      c = ff(c, d, a, b, w(14), 17, -1502002290);
+      b = ff(b, c, d, a, w(15), 22, 1236535329);
+      a = gg(a, b, c, d, w(1), 5, -165796510);
+      d = gg(d, a, b, c, w(6), 9, -1069501632);
+      c = gg(c, d, a, b, w(11), 14, 643717713);
+      b = gg(b, c, d, a, w(0), 20, -373897302);
+      a = gg(a, b, c, d, w(5), 5, -701558691);
+      d = gg(d, a, b, c, w(10), 9, 38016083);
+      c = gg(c, d, a, b, w(15), 14, -660478335);
+      b = gg(b, c, d, a, w(4), 20, -405537848);
+      a = gg(a, b, c, d, w(9), 5, 568446438);
+      d = gg(d, a, b, c, w(14), 9, -1019803690);
+      c = gg(c, d, a, b, w(3), 14, -187363961);
+      b = gg(b, c, d, a, w(8), 20, 1163531501);
+      a = gg(a, b, c, d, w(13), 5, -1444681467);
+      d = gg(d, a, b, c, w(2), 9, -51403784);
+      c = gg(c, d, a, b, w(7), 14, 1735328473);
+      b = gg(b, c, d, a, w(12), 20, -1926607734);
+      a = hh(a, b, c, d, w(5), 4, -378558);
+      d = hh(d, a, b, c, w(8), 11, -2022574463);
+      c = hh(c, d, a, b, w(11), 16, 1839030562);
+      b = hh(b, c, d, a, w(14), 23, -35309556);
+      a = hh(a, b, c, d, w(1), 4, -1530992060);
+      d = hh(d, a, b, c, w(4), 11, 1272893353);
+      c = hh(c, d, a, b, w(7), 16, -155497632);
+      b = hh(b, c, d, a, w(10), 23, -1094730640);
+      a = hh(a, b, c, d, w(13), 4, 681279174);
+      d = hh(d, a, b, c, w(0), 11, -358537222);
+      c = hh(c, d, a, b, w(3), 16, -722521979);
+      b = hh(b, c, d, a, w(6), 23, 76029189);
+      a = hh(a, b, c, d, w(9), 4, -640364487);
+      d = hh(d, a, b, c, w(12), 11, -421815835);
+      c = hh(c, d, a, b, w(15), 16, 530742520);
+      b = hh(b, c, d, a, w(2), 23, -995338651);
+      a = ii(a, b, c, d, w(0), 6, -198630844);
+      d = ii(d, a, b, c, w(7), 10, 1126891415);
+      c = ii(c, d, a, b, w(14), 15, -1416354905);
+      b = ii(b, c, d, a, w(5), 21, -57434055);
+      a = ii(a, b, c, d, w(12), 6, 1700485571);
+      d = ii(d, a, b, c, w(3), 10, -1894986606);
+      c = ii(c, d, a, b, w(10), 15, -1051523);
+      b = ii(b, c, d, a, w(1), 21, -2054922799);
+      a = ii(a, b, c, d, w(8), 6, 1873313359);
+      d = ii(d, a, b, c, w(15), 10, -30611744);
+      c = ii(c, d, a, b, w(6), 15, -1560198380);
+      b = ii(b, c, d, a, w(13), 21, 1309151649);
+      a = ii(a, b, c, d, w(4), 6, -145523070);
+      d = ii(d, a, b, c, w(11), 10, -1120210379);
+      c = ii(c, d, a, b, w(2), 15, 718787259);
+      b = ii(b, c, d, a, w(9), 21, -343485551);
+      a = a + oa | 0;
+      b = b + ob | 0;
+      c = c + oc | 0;
+      d = d + od | 0;
+    }
+    const rhex = (num) => {
+      let s = "";
+      for (let j = 0; j < 4; j++) s += (num >> j * 8 & 255).toString(16).padStart(2, "0");
+      return s;
+    };
+    return rhex(a) + rhex(b) + rhex(c) + rhex(d);
+  }
+
+  // src/core/kernel.ts
+  function browser() {
+    return globalThis;
+  }
+  function toHex(bytes) {
+    let out = "";
+    for (const b of bytes) out += b.toString(16).padStart(2, "0");
+    return out;
+  }
+  function bytesToB64(bytes) {
+    let s = "";
+    for (const b of bytes) s += String.fromCharCode(b);
+    return browser().btoa(s);
+  }
+  function b64ToBytes(b64) {
+    const bin = browser().atob(b64.trim());
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function utf8ToB64(text) {
+    return bytesToB64(new TextEncoder().encode(text));
+  }
+  function b64ToUtf8(b64) {
+    return new TextDecoder().decode(b64ToBytes(b64));
+  }
+  function utf8ToHex(text) {
+    return toHex(new TextEncoder().encode(text));
+  }
+  function hexToUtf8(hexText) {
+    const hex = hexText.trim().replace(/\s+/g, "");
+    if (!/^[0-9a-fA-F]*$/.test(hex) || hex.length % 2) throw new Error("invalid hex");
+    const bytes = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    return new TextDecoder().decode(bytes);
+  }
+  function uuidV4() {
+    const buf = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(buf);
+    buf[6] = buf[6] & 15 | 64;
+    buf[8] = buf[8] & 63 | 128;
+    const hex = toHex(buf);
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  async function shaHex(name, text) {
+    const buf = await globalThis.crypto.subtle.digest(name, new TextEncoder().encode(text));
+    return toHex(new Uint8Array(buf));
+  }
+  async function hmacSha256(key, text) {
+    const enc = new TextEncoder();
+    const cryptoKey = await globalThis.crypto.subtle.importKey(
+      "raw",
+      enc.encode(key),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const sig = await globalThis.crypto.subtle.sign("HMAC", cryptoKey, enc.encode(text));
+    return toHex(new Uint8Array(sig));
+  }
+  async function deriveAesKey(passphrase, salt) {
+    const base = await globalThis.crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(passphrase),
+      "PBKDF2",
+      false,
+      ["deriveKey"]
+    );
+    return globalThis.crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: new Uint8Array(salt), iterations: 1e5, hash: "SHA-256" },
+      base,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"]
+    );
+  }
+  async function aesEncrypt(plain, passphrase) {
+    const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveAesKey(passphrase, salt);
+    const cipher = new Uint8Array(
+      await globalThis.crypto.subtle.encrypt(
+        { name: "AES-GCM", iv: new Uint8Array(iv) },
+        key,
+        new TextEncoder().encode(plain)
+      )
+    );
+    const tag = cipher.subarray(cipher.length - 16);
+    const enc = cipher.subarray(0, cipher.length - 16);
+    const packed = new Uint8Array(16 + 12 + 16 + enc.length);
+    packed.set(salt, 0);
+    packed.set(iv, 16);
+    packed.set(tag, 28);
+    packed.set(enc, 44);
+    return bytesToB64(packed);
+  }
+  async function aesDecrypt(payload, passphrase) {
+    const buf = b64ToBytes(payload);
+    if (buf.length < 16 + 12 + 16) throw new Error("ciphertext too short");
+    const salt = buf.subarray(0, 16);
+    const iv = buf.subarray(16, 28);
+    const tag = buf.subarray(28, 44);
+    const enc = buf.subarray(44);
+    const data = new Uint8Array(enc.length + tag.length);
+    data.set(enc, 0);
+    data.set(tag, enc.length);
+    const key = await deriveAesKey(passphrase, salt);
+    const plain = await globalThis.crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: new Uint8Array(iv) },
+      key,
+      data
+    );
+    return new TextDecoder().decode(plain);
+  }
+  function toCamel(s, pascal = false) {
+    const parts = s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[^a-zA-Z0-9]+/).filter(Boolean);
+    return parts.map((p, i) => {
+      const lower = p.toLowerCase();
+      if (i === 0 && !pascal) return lower;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    }).join("");
+  }
+  function toSnake(s, sep = "_") {
+    return s.replace(/([a-z0-9])([A-Z])/g, `$1${sep}$2`).replace(/[^a-zA-Z0-9]+/g, sep).replace(new RegExp(`${sep}+`, "g"), sep).replace(new RegExp(`^${sep}|${sep}$`, "g"), "").toLowerCase();
+  }
+  function titleCase(s) {
+    return s.toLowerCase().split(/\s+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  }
+  function parseUnix(input, unit = "s") {
+    const n = Number(input.trim());
+    if (!Number.isFinite(n)) throw new Error("invalid unix timestamp");
+    const ms = unit === "ms" || Math.abs(n) >= 1e12 ? n : n * 1e3;
+    const d = new Date(ms);
+    if (Number.isNaN(d.getTime())) throw new Error("invalid date");
+    return d;
+  }
+  function decodeJwt(token) {
+    const parts = token.trim().split(".");
+    if (parts.length < 2) throw new Error("invalid JWT");
+    const decodePart = (p) => {
+      const b64 = p.replace(/-/g, "+").replace(/_/g, "/");
+      const pad = b64 + "=".repeat((4 - b64.length % 4) % 4);
+      return b64ToUtf8(pad);
+    };
+    let header;
+    let payload;
+    try {
+      header = JSON.parse(decodePart(parts[0]));
+      payload = JSON.parse(decodePart(parts[1]));
+    } catch {
+      throw new Error("JWT header/payload is not JSON");
+    }
+    return JSON.stringify({ header, payload, signature: parts[2] || null }, null, 2);
+  }
+  function convertBase(raw, fromBase, toBase) {
+    if (fromBase < 2 || fromBase > 36 || toBase < 2 || toBase > 36) {
+      throw new Error("fromBase/toBase must be 2\u201336");
+    }
+    const digits = "0123456789abcdefghijklmnopqrstuvwxyz";
+    let neg = false;
+    let body = raw.trim().toLowerCase();
+    if (body.startsWith("-")) {
+      neg = true;
+      body = body.slice(1);
+    }
+    if (!body) throw new Error("empty number");
+    let value = 0n;
+    for (const ch of body) {
+      const d = digits.indexOf(ch);
+      if (d < 0 || d >= fromBase) throw new Error(`invalid digit "${ch}" for base ${fromBase}`);
+      value = value * BigInt(fromBase) + BigInt(d);
+    }
+    if (toBase === 10) return (neg ? "-" : "") + value.toString(10);
+    if (value === 0n) return "0";
+    let out = "";
+    let v = value;
+    while (v > 0n) {
+      out = digits[Number(v % BigInt(toBase))] + out;
+      v = v / BigInt(toBase);
+    }
+    return neg ? "-" + out : out;
+  }
+  function queryParse(raw) {
+    const q = raw.startsWith("?") ? raw.slice(1) : raw;
+    const obj = {};
+    for (const part of q.split("&")) {
+      if (!part) continue;
+      const eq = part.indexOf("=");
+      const k = decodeURIComponent(eq >= 0 ? part.slice(0, eq) : part);
+      const v = decodeURIComponent(eq >= 0 ? part.slice(eq + 1) : "");
+      if (k in obj) {
+        const cur = obj[k];
+        obj[k] = Array.isArray(cur) ? [...cur, v] : [cur, v];
+      } else obj[k] = v;
+    }
+    return JSON.stringify(obj, null, 2);
+  }
+  function queryStringify(raw) {
+    const data = JSON.parse(raw);
+    const parts = [];
+    for (const [k, v] of Object.entries(data)) {
+      if (Array.isArray(v)) {
+        for (const item of v) parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(item))}`);
+      } else if (v != null) {
+        parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+      }
+    }
+    return parts.join("&");
+  }
+  async function runTool(args) {
+    const found = assertArgs(args);
+    const tool = found.tool.id;
+    const action = found.action.id;
+    if (found.action.hostOnly) {
+      throw new Error(`${tool}/${action} runs on the host only`);
+    }
+    const input = args.input;
+    switch (tool) {
+      case "json": {
+        const raw = String(input);
+        if (action === "format") return JSON.stringify(JSON.parse(raw), null, 2);
+        if (action === "minify") return JSON.stringify(JSON.parse(raw));
+        if (action === "validate") {
+          JSON.parse(raw);
+          return "valid";
+        }
+        break;
+      }
+      case "timestamp": {
+        if (action === "now") {
+          const ms = Date.now();
+          return JSON.stringify(
+            {
+              unix_s: Math.floor(ms / 1e3),
+              unix_ms: ms,
+              iso: new Date(ms).toISOString(),
+              local: new Date(ms).toString()
+            },
+            null,
+            2
+          );
+        }
+        if (action === "to_datetime") {
+          const unit = args.unit === "ms" ? "ms" : "s";
+          const d = parseUnix(String(input), unit);
+          return JSON.stringify(
+            {
+              unix_s: Math.floor(d.getTime() / 1e3),
+              unix_ms: d.getTime(),
+              iso: d.toISOString(),
+              local: d.toString()
+            },
+            null,
+            2
+          );
+        }
+        if (action === "to_unix") {
+          const raw = String(input).trim();
+          const d = /^\d+$/.test(raw) ? parseUnix(raw, args.unit === "ms" ? "ms" : "s") : new Date(raw);
+          if (Number.isNaN(d.getTime())) throw new Error("invalid datetime");
+          const unit = args.unit === "ms" ? "ms" : "s";
+          return String(unit === "ms" ? d.getTime() : Math.floor(d.getTime() / 1e3));
+        }
+        break;
+      }
+      case "uuid": {
+        const count = Math.min(Math.max(Number(args.count) || 1, 1), 100);
+        return Array.from({ length: count }, () => uuidV4()).join("\n");
+      }
+      case "base64": {
+        const raw = String(input);
+        if (action === "encode") return utf8ToB64(raw);
+        return b64ToUtf8(raw);
+      }
+      case "url": {
+        const raw = String(input);
+        if (action === "encode") return encodeURIComponent(raw);
+        return decodeURIComponent(raw);
+      }
+      case "hash": {
+        const raw = String(input);
+        if (action === "md5") return md5(raw);
+        if (action === "hmac_sha256") return hmacSha256(String(args.key), raw);
+        const algo = action === "sha1" ? "SHA-1" : action === "sha512" ? "SHA-512" : "SHA-256";
+        return shaHex(algo, raw);
+      }
+      case "aes": {
+        const raw = String(input);
+        const key = String(args.key);
+        if (action === "encrypt") return aesEncrypt(raw, key);
+        return aesDecrypt(raw, key);
+      }
+      case "hex": {
+        const raw = String(input);
+        if (action === "to_hex") return utf8ToHex(raw);
+        return hexToUtf8(raw);
+      }
+      case "jwt":
+        return decodeJwt(String(input));
+      case "text-case": {
+        const raw = String(input);
+        if (action === "camel") return toCamel(raw, false);
+        if (action === "pascal") return toCamel(raw, true);
+        if (action === "snake") return toSnake(raw, "_");
+        if (action === "kebab") return toSnake(raw, "-");
+        if (action === "upper") return raw.toUpperCase();
+        if (action === "lower") return raw.toLowerCase();
+        if (action === "title") return titleCase(raw);
+        break;
+      }
+      case "number-base": {
+        const fromBase = Number(args.fromBase) || 10;
+        const toBase = Number(args.toBase) || 16;
+        return convertBase(String(input), fromBase, toBase);
+      }
+      case "query-string": {
+        const raw = String(input);
+        if (action === "parse") return queryParse(raw);
+        return queryStringify(raw);
+      }
+      case "diff": {
+        const left = input == null ? "" : String(input);
+        const right = args.inputB == null ? "" : String(args.inputB);
+        return toUnifiedDiff(lineDiff(left, right));
+      }
+    }
+    throw new Error(`unhandled ${tool}/${action}`);
+  }
+  return __toCommonJS(kernel_exports);
 })();
-var lineDiff = __DSH_DT_DIFF__.lineDiff;
-var toUnifiedDiff = __DSH_DT_DIFF__.toUnifiedDiff;
-var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
-/* __DIFF_SHARED_END__ */
+var runTool = __DSH_DT_KERNEL__.runTool;
+var lineDiff = __DSH_DT_KERNEL__.lineDiff;
+var toUnifiedDiff = __DSH_DT_KERNEL__.toUnifiedDiff;
+var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
+/* __KERNEL_SHARED_END__ */
+
 
     function Btn({ primary, ghost, active, disabled, onClick, children, icon, title, iconOnly }) {
       // 统一自绘按钮，保证插件内视觉一致（不混用宿主 Button 造型）
@@ -1896,9 +2361,22 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
       return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
     }
 
+    // 次要操作在左，主按钮放到最右
+    function orderActions(actions) {
+      const rest = []
+      const primary = []
+      ;(actions || []).forEach((node) => {
+        if (!node) return
+        if (node.props && node.props.primary) primary.push(node)
+        else rest.push(node)
+      })
+      return rest.concat(primary)
+    }
+
     function ToolShell({ tool, lang, t, children, extras, actions, status }) {
       const title = lang === 'zh' ? tool.zh : tool.en
       const desc = lang === 'zh' ? tool.descZh : tool.descEn
+      const ordered = orderActions(actions)
       return h('div', { className: 'dsh-dt-stage', key: tool.id },
         h('div', { className: 'dsh-dt-hero' },
           h('div', { className: 'dsh-dt-hero-identity' },
@@ -1910,7 +2388,9 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
           ),
           h('div', { className: 'dsh-dt-toolbar' },
             extras || null,
-            h('div', { className: 'dsh-dt-chiprow' }, ...(actions || [])),
+            ordered.length
+              ? h('div', { className: 'dsh-dt-chiprow', role: 'group' }, ...ordered)
+              : null,
             status ? h('span', { className: 'dsh-dt-meta' }, status) : null
           )
         ),
@@ -2029,16 +2509,21 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
       return !!tryParseJsonTree(text) && String(text).includes('\n')
     }
 
+    function jsonChildPath(parent, key) {
+      const name = String(key)
+      if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) return parent + '.' + name
+      return parent + '[' + JSON.stringify(name) + ']'
+    }
+
     function collectJsonPaths(value, path = '$', out = []) {
       if (value === null || typeof value !== 'object') return out
       out.push(path)
       if (Array.isArray(value)) {
-        for (let i = 0; i < value.length; i++) collectJsonPaths(value[i], path + '.' + i, out)
+        for (let i = 0; i < value.length; i++) collectJsonPaths(value[i], path + '[' + i + ']', out)
       } else {
         const keys = Object.keys(value)
         for (let i = 0; i < keys.length; i++) {
-          const key = keys[i]
-          collectJsonPaths(value[key], path + '.' + key, out)
+          collectJsonPaths(value[keys[i]], jsonChildPath(path, keys[i]), out)
         }
       }
       return out
@@ -2059,7 +2544,32 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
     }
 
     /**
-     * JSON 树节点：可折叠的对象/数组与着色叶子值
+     * 复制当前 JSON 节点的路径
+     */
+    function JsonPathButton({ path, t }) {
+      const [done, setDone] = useState(false)
+      return h('button', {
+        type: 'button',
+        className: 'dsh-dt-json-path',
+        title: done ? t('copied') : t('copyPath'),
+        'aria-label': t('copyPath'),
+        'data-tip': path,
+        onClick: (e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          const write = navigator.clipboard && navigator.clipboard.writeText
+            ? navigator.clipboard.writeText(path)
+            : Promise.reject(new Error('clipboard'))
+          write.then(() => {
+            setDone(true)
+            setTimeout(() => setDone(false), 1200)
+          }).catch(() => {})
+        }
+      }, done ? '✓' : (IconCopy ? h(IconCopy, { size: 12 }) : '#'))
+    }
+
+    /**
+     * JSON 树节点：可折叠，并可复制该节点路径
      */
     function JsonNode({ name, value, path, depth, collapsed, toggle, t, trailingComma }) {
       const isArray = Array.isArray(value)
@@ -2080,13 +2590,14 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
           h('span', { className: 'dsh-dt-json-toggle-spacer' }),
           keyEl,
           h('span', { className: 'dsh-dt-json-val', 'data-kind': jsonLeafKind(value) }, jsonLeafText(value)),
-          comma
+          comma,
+          h(JsonPathButton, { path, t })
         )
       }
 
       const entries = isArray
-        ? value.map((item, i) => ({ name: null, value: item, path: path + '.' + i }))
-        : Object.keys(value).map((key) => ({ name: key, value: value[key], path: path + '.' + key }))
+        ? value.map((item, i) => ({ name: null, value: item, path: path + '[' + i + ']' }))
+        : Object.keys(value).map((key) => ({ name: key, value: value[key], path: jsonChildPath(path, key) }))
       const size = entries.length
       const openBracket = isArray ? '[' : '{'
       const closeBracket = isArray ? ']' : '}'
@@ -2110,7 +2621,8 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
               h('span', { className: 'dsh-dt-json-preview' }, preview),
               h('span', { className: 'dsh-dt-json-bracket' }, ' ' + closeBracket),
               comma
-            )
+            ),
+          h(JsonPathButton, { path, t })
         ),
         open
           ? h(React.Fragment, null,
@@ -2218,15 +2730,18 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
         actions: [
           h(Btn, {
             primary: true, key: 'f',
-            onClick: () => s.run(() => JSON.stringify(JSON.parse(s.input), null, 2))
+            onClick: () => s.run(() => runTool({ tool: 'json', action: 'format', input: s.input }))
           }, t('format')),
           h(Btn, {
             key: 'm',
-            onClick: () => s.run(() => JSON.stringify(JSON.parse(s.input)))
+            onClick: () => s.run(() => runTool({ tool: 'json', action: 'minify', input: s.input }))
           }, t('minify')),
           h(Btn, {
             key: 'v',
-            onClick: () => s.run(() => { JSON.parse(s.input); return t('valid') })
+            onClick: () => s.run(async () => {
+              await runTool({ tool: 'json', action: 'validate', input: s.input })
+              return t('valid')
+            })
           }, t('validate'))
         ],
         children: h(React.Fragment, null,
@@ -2306,41 +2821,15 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
         actions: [
           h(Btn, {
             primary: true, key: 'now',
-            onClick: () => s.run(() => {
-              const ms = Date.now()
-              return JSON.stringify({
-                unix_s: Math.floor(ms / 1000),
-                unix_ms: ms,
-                iso: new Date(ms).toISOString(),
-                local: new Date(ms).toString()
-              }, null, 2)
-            })
+            onClick: () => s.run(() => runTool({ tool: 'timestamp', action: 'now' }))
           }, t('now')),
           h(Btn, {
             key: 'dt',
-            onClick: () => s.run(() => {
-              const n = Number(s.input.trim())
-              if (!Number.isFinite(n)) throw new Error('invalid unix')
-              const ms = unit === 'ms' || Math.abs(n) >= 1e12 ? n : n * 1000
-              const d = new Date(ms)
-              return JSON.stringify({
-                unix_s: Math.floor(d.getTime() / 1000),
-                unix_ms: d.getTime(),
-                iso: d.toISOString(),
-                local: d.toString()
-              }, null, 2)
-            })
+            onClick: () => s.run(() => runTool({ tool: 'timestamp', action: 'to_datetime', input: s.input, unit }))
           }, t('toDatetime')),
           h(Btn, {
             key: 'unix',
-            onClick: () => s.run(() => {
-              const raw = s.input.trim()
-              const d = /^\d+$/.test(raw)
-                ? new Date(unit === 'ms' || raw.length >= 13 ? Number(raw) : Number(raw) * 1000)
-                : new Date(raw)
-              if (Number.isNaN(d.getTime())) throw new Error('invalid datetime')
-              return String(unit === 'ms' ? d.getTime() : Math.floor(d.getTime() / 1000))
-            })
+            onClick: () => s.run(() => runTool({ tool: 'timestamp', action: 'to_unix', input: s.input, unit }))
           }, t('toUnix'))
         ],
         children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
@@ -2362,7 +2851,7 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
         actions: [
           h(Btn, {
             primary: true, key: 'g',
-            onClick: () => s.run(() => Array.from({ length: count }, () => uuidV4()).join('\n'))
+            onClick: () => s.run(() => runTool({ tool: 'uuid', action: 'v4', count }))
           }, t('generate'))
         ],
         children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
@@ -2376,23 +2865,19 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
         actions: [
           h(Btn, {
             primary: true, key: 'e',
-            onClick: () => s.run(() => {
-              if (mode === 'base64') return btoa(unescape(encodeURIComponent(s.input)))
-              if (mode === 'url') return encodeURIComponent(s.input)
-              return [...new TextEncoder().encode(s.input)].map((b) => b.toString(16).padStart(2, '0')).join('')
-            })
+            onClick: () => s.run(() => runTool({
+              tool: mode,
+              action: mode === 'hex' ? 'to_hex' : 'encode',
+              input: s.input
+            }))
           }, mode === 'hex' ? t('toHex') : t('encode')),
           h(Btn, {
             key: 'd',
-            onClick: () => s.run(() => {
-              if (mode === 'base64') return decodeURIComponent(escape(atob(s.input.trim())))
-              if (mode === 'url') return decodeURIComponent(s.input)
-              const hex = s.input.trim().replace(/\s+/g, '')
-              if (!/^[0-9a-fA-F]*$/.test(hex) || hex.length % 2) throw new Error('invalid hex')
-              const bytes = new Uint8Array(hex.length / 2)
-              for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16)
-              return new TextDecoder().decode(bytes)
-            })
+            onClick: () => s.run(() => runTool({
+              tool: mode,
+              action: mode === 'hex' ? 'from_hex' : 'decode',
+              input: s.input
+            }))
           }, mode === 'hex' ? t('fromHex') : t('decode'))
         ],
         children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
@@ -2432,14 +2917,12 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
         actions: [
           h(Btn, {
             primary: true, key: 'r',
-            onClick: () => s.run(async () => {
-              if (algo === 'md5') return md5(s.input)
-              if (algo === 'hmac_sha256') {
-                if (!key) throw new Error('key required')
-                return hmacSha256(key, s.input)
-              }
-              return shaDigest(algo, s.input)
-            })
+            onClick: () => s.run(() => runTool({
+              tool: 'hash',
+              action: algo,
+              input: s.input,
+              key: algo === 'hmac_sha256' ? key : undefined
+            }))
           }, t('run'))
         ],
         children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
@@ -2448,6 +2931,7 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
 
     function AesTool({ t, lang, tool }) {
       const s = useToolState(tool.id)
+      // 口令只留在本次页面内存，不写入 localStorage
       const [key, setKey] = useMemState(tool.id, 'key', '')
       return h(ToolShell, {
         tool, lang, t,
@@ -2461,17 +2945,11 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
         actions: [
           h(Btn, {
             primary: true, key: 'e',
-            onClick: () => s.run(async () => {
-              if (!key) throw new Error('passphrase required')
-              return aesEncrypt(s.input, key)
-            })
+            onClick: () => s.run(() => runTool({ tool: 'aes', action: 'encrypt', input: s.input, key }))
           }, t('encrypt')),
           h(Btn, {
             key: 'd',
-            onClick: () => s.run(async () => {
-              if (!key) throw new Error('passphrase required')
-              return aesDecrypt(s.input, key)
-            })
+            onClick: () => s.run(() => runTool({ tool: 'aes', action: 'decrypt', input: s.input, key }))
           }, t('decrypt'))
         ],
         children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
@@ -2482,23 +2960,24 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
       const s = useToolState(tool.id)
       return h(ToolShell, {
         tool, lang, t,
-        actions: [h(Btn, { primary: true, key: 'd', onClick: () => s.run(() => decodeJwt(s.input)) }, t('decode'))],
+        actions: [h(Btn, { primary: true, key: 'd', onClick: () => s.run(() => runTool({ tool: 'jwt', action: 'decode', input: s.input })) }, t('decode'))],
         children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
       })
     }
 
     function CaseTool({ t, lang, tool }) {
       const s = useToolState(tool.id)
-      const act = (fn) => () => s.run(() => fn(s.input))
+      const act = (action) => () => s.run(() => runTool({ tool: 'text-case', action, input: s.input }))
       return h(ToolShell, {
         tool, lang, t,
         actions: [
-          h(Btn, { primary: true, key: 'c', onClick: act((x) => toCamel(x, false)) }, 'camelCase'),
-          h(Btn, { key: 'p', onClick: act((x) => toCamel(x, true)) }, 'PascalCase'),
-          h(Btn, { key: 's', onClick: act((x) => toSnake(x, '_')) }, 'snake_case'),
-          h(Btn, { key: 'k', onClick: act((x) => toSnake(x, '-')) }, 'kebab-case'),
-          h(Btn, { key: 'u', onClick: act((x) => x.toUpperCase()) }, 'UPPER'),
-          h(Btn, { key: 'l', onClick: act((x) => x.toLowerCase()) }, 'lower')
+          h(Btn, { primary: true, key: 'c', onClick: act('camel') }, 'camelCase'),
+          h(Btn, { key: 'p', onClick: act('pascal') }, 'PascalCase'),
+          h(Btn, { key: 's', onClick: act('snake') }, 'snake_case'),
+          h(Btn, { key: 'k', onClick: act('kebab') }, 'kebab-case'),
+          h(Btn, { key: 'u', onClick: act('upper') }, 'UPPER'),
+          h(Btn, { key: 'l', onClick: act('lower') }, 'lower'),
+          h(Btn, { key: 't', onClick: act('title') }, 'Title')
         ],
         children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
       })
@@ -2528,7 +3007,13 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
         actions: [
           h(Btn, {
             primary: true, key: 'r',
-            onClick: () => s.run(() => convertBase(s.input, fromBase, toBase))
+            onClick: () => s.run(() => runTool({
+              tool: 'number-base',
+              action: 'convert',
+              input: s.input,
+              fromBase,
+              toBase
+            }))
           }, t('run'))
         ],
         children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
@@ -2542,32 +3027,11 @@ var foldDiffLines = __DSH_DT_DIFF__.foldDiffLines;
         actions: [
           h(Btn, {
             primary: true, key: 'p',
-            onClick: () => s.run(() => {
-              const q = s.input.startsWith('?') ? s.input.slice(1) : s.input
-              const obj = {}
-              q.split('&').forEach((part) => {
-                if (!part) return
-                const eq = part.indexOf('=')
-                const k = decodeURIComponent(eq >= 0 ? part.slice(0, eq) : part)
-                const v = decodeURIComponent(eq >= 0 ? part.slice(eq + 1) : '')
-                if (k in obj) obj[k] = [].concat(obj[k], v)
-                else obj[k] = v
-              })
-              return JSON.stringify(obj, null, 2)
-            })
+            onClick: () => s.run(() => runTool({ tool: 'query-string', action: 'parse', input: s.input }))
           }, t('parse')),
           h(Btn, {
             key: 's',
-            onClick: () => s.run(() => {
-              const data = JSON.parse(s.input)
-              const parts = []
-              Object.keys(data).forEach((k) => {
-                const v = data[k]
-                if (Array.isArray(v)) v.forEach((item) => parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(item))))
-                else if (v != null) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(v)))
-              })
-              return parts.join('&')
-            })
+            onClick: () => s.run(() => runTool({ tool: 'query-string', action: 'stringify', input: s.input }))
           }, t('stringify'))
         ],
         children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
