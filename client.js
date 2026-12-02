@@ -48,6 +48,29 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function IconSwapSvg(props) {
+      return h('svg', {
+        width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true, ...props
+      },
+        h('path', { d: 'M3.5 6.2h8.2' }),
+        h('path', { d: 'M9.4 3.8L11.8 6.2 9.4 8.6' }),
+        h('path', { d: 'M12.5 9.8H4.3' }),
+        h('path', { d: 'M6.6 12.2L4.2 9.8l2.4-2.4' })
+      )
+    }
+
+    function IconCheckSvg(props) {
+      return h('svg', {
+        width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true, ...props
+      },
+        h('path', { d: 'M3.5 8.3l3 3 6-6.5' })
+      )
+    }
+
     function IconClearSvg(props) {
       if (IconClearHost) return h(IconClearHost, { size: 14, ...props })
       return h('svg', {
@@ -501,7 +524,7 @@ window.__ModuleLoader__.load({
         gap: 6px;
         align-items: center;
       }
-      /* 主操作收成一组：次要在左，主按钮在最右，窄宽时整组换行 */
+      /* 操作按钮从左到右，默认操作在最左 */
       .dsh-dt-chiprow {
         display: inline-flex;
         flex-flow: row wrap;
@@ -971,6 +994,39 @@ window.__ModuleLoader__.load({
         border-color: transparent;
         box-shadow: none;
       }
+      .dsh-dt-field-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 1px;
+        padding: 2px;
+        border-radius: 8px;
+        background: var(--dsh-dt-soft);
+      }
+      .dsh-dt-field-actions > .dsh-dt-btn {
+        width: 24px;
+        min-width: 24px;
+        height: 24px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+        box-shadow: none;
+        line-height: 0;
+      }
+      .dsh-dt-field-actions > .dsh-dt-btn:hover {
+        color: var(--dsw-alias-label-primary);
+        background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base));
+        border-color: transparent;
+      }
+      .dsh-dt-field-actions > .dsh-dt-btn > *,
+      .dsh-dt-field-actions > .dsh-dt-btn svg {
+        display: block;
+        width: 14px;
+        height: 14px;
+        margin: 0;
+        flex-shrink: 0;
+      }
       .dsh-dt-btn svg {
         display: block;
         flex-shrink: 0;
@@ -1352,16 +1408,30 @@ window.__ModuleLoader__.load({
       .dsh-dt-json-path {
         margin-left: 6px;
         flex: 0 0 auto;
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        padding: 0;
         border: 0;
         background: transparent;
         color: var(--dsw-alias-label-secondary);
         cursor: pointer;
-        padding: 0 2px;
         font: inherit;
         font-size: 11px;
-        line-height: 18px;
+        line-height: 0;
         opacity: 0.4;
         border-radius: 4px;
+      }
+      .dsh-dt-json-path > *,
+      .dsh-dt-json-path svg {
+        display: block;
+        width: 12px;
+        height: 12px;
+        margin: 0;
+        flex-shrink: 0;
       }
       .dsh-dt-json-line:hover .dsh-dt-json-path,
       .dsh-dt-json-path:focus-visible { opacity: 1; }
@@ -2209,6 +2279,13 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
 /* __KERNEL_SHARED_END__ */
 
 
+    /**
+     * 输入框标题栏上的图标操作组
+     */
+    function FieldActions({ children }) {
+      return h('div', { className: 'dsh-dt-field-actions' }, children)
+    }
+
     function Btn({ primary, ghost, active, disabled, onClick, children, icon, title, iconOnly }) {
       // 统一自绘按钮，保证插件内视觉一致（不混用宿主 Button 造型）
       void UiButton
@@ -2361,22 +2438,10 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
       return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
     }
 
-    // 次要操作在左，主按钮放到最右
-    function orderActions(actions) {
-      const rest = []
-      const primary = []
-      ;(actions || []).forEach((node) => {
-        if (!node) return
-        if (node.props && node.props.primary) primary.push(node)
-        else rest.push(node)
-      })
-      return rest.concat(primary)
-    }
-
     function ToolShell({ tool, lang, t, children, extras, actions, status }) {
       const title = lang === 'zh' ? tool.zh : tool.en
       const desc = lang === 'zh' ? tool.descZh : tool.descEn
-      const ordered = orderActions(actions)
+      const ordered = (actions || []).filter(Boolean)
       return h('div', { className: 'dsh-dt-stage', key: tool.id },
         h('div', { className: 'dsh-dt-hero' },
           h('div', { className: 'dsh-dt-hero-identity' },
@@ -2387,10 +2452,10 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
             )
           ),
           h('div', { className: 'dsh-dt-toolbar' },
-            extras || null,
             ordered.length
               ? h('div', { className: 'dsh-dt-chiprow', role: 'group' }, ...ordered)
               : null,
+            extras || null,
             status ? h('span', { className: 'dsh-dt-meta' }, status) : null
           )
         ),
@@ -2423,11 +2488,15 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
               h('div', { className: 'dsh-dt-label' }, t('input')),
               h('div', { className: 'dsh-dt-actions' },
                 h('span', { className: 'dsh-dt-meta' }, t('chars').replace('{n}', String(inCount))),
-                h(Btn, {
-                  ghost: true,
-                  icon: h(IconClearSvg),
-                  onClick: () => { setInput(''); setOutput('') }
-                }, t('clear'))
+                h(FieldActions, null,
+                  h(Btn, {
+                    ghost: true,
+                    iconOnly: true,
+                    title: t('clear'),
+                    icon: h(IconClearSvg),
+                    onClick: () => { setInput(''); setOutput('') }
+                  })
+                )
               )
             ),
             h('textarea', {
@@ -2443,12 +2512,24 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
               h('div', { className: 'dsh-dt-label' }, t('output')),
               h('div', { className: 'dsh-dt-actions' },
                 h('span', { className: 'dsh-dt-meta' }, t('chars').replace('{n}', String(outCount))),
-                h(Btn, { ghost: true, title: t('swap'), onClick: swap }, '⇄'),
-                h(Btn, {
-                  ghost: true,
-                  icon: IconCopy ? h(IconCopy) : null,
-                  onClick: async () => { await copy(output) }
-                }, copied ? t('copied') : t('copy'))
+                h(FieldActions, null,
+                  h(Btn, {
+                    ghost: true,
+                    iconOnly: true,
+                    title: t('swap'),
+                    icon: h(IconSwapSvg),
+                    onClick: swap
+                  }),
+                  h(Btn, {
+                    ghost: true,
+                    iconOnly: true,
+                    title: copied ? t('copied') : t('copy'),
+                    icon: copied
+                      ? h(IconCheckSvg)
+                      : (IconCopy ? h(IconCopy, { size: 14 }) : h(IconCheckSvg)),
+                    onClick: async () => { await copy(output) }
+                  })
+                )
               )
             ),
             h('textarea', {
@@ -2751,11 +2832,15 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
                 h('div', { className: 'dsh-dt-label' }, t('input')),
                 h('div', { className: 'dsh-dt-actions' },
                   h('span', { className: 'dsh-dt-meta' }, t('chars').replace('{n}', String(inCount))),
-                  h(Btn, {
-                    ghost: true,
-                    icon: h(IconClearSvg),
-                    onClick: clearAll
-                  }, t('clear'))
+                  h(FieldActions, null,
+                    h(Btn, {
+                      ghost: true,
+                      iconOnly: true,
+                      title: t('clear'),
+                      icon: h(IconClearSvg),
+                      onClick: clearAll
+                    })
+                  )
                 )
               ),
               h('textarea', {
@@ -2771,19 +2856,34 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
                 h('div', { className: 'dsh-dt-label' }, t('output')),
                 h('div', { className: 'dsh-dt-actions' },
                   h('span', { className: 'dsh-dt-meta' }, t('chars').replace('{n}', String(outCount))),
-                  treeData
-                    ? h(Btn, {
-                      ghost: true, key: 'toggle-fold',
-                      title: allExpanded ? t('collapseAll') : t('expandAll'),
-                      onClick: toggleExpandAll
-                    }, allExpanded ? h(IconCollapseAllSvg) : h(IconExpandAllSvg))
-                    : null,
-                  h(Btn, { ghost: true, title: t('swap'), onClick: swap }, '⇄'),
-                  h(Btn, {
-                    ghost: true,
-                    icon: IconCopy ? h(IconCopy) : null,
-                    onClick: async () => { await copy(s.output) }
-                  }, copied ? t('copied') : t('copy'))
+                  h(FieldActions, null,
+                    treeData
+                      ? h(Btn, {
+                        ghost: true,
+                        iconOnly: true,
+                        key: 'toggle-fold',
+                        title: allExpanded ? t('collapseAll') : t('expandAll'),
+                        icon: allExpanded ? h(IconCollapseAllSvg) : h(IconExpandAllSvg),
+                        onClick: toggleExpandAll
+                      })
+                      : null,
+                    h(Btn, {
+                      ghost: true,
+                      iconOnly: true,
+                      title: t('swap'),
+                      icon: h(IconSwapSvg),
+                      onClick: swap
+                    }),
+                    h(Btn, {
+                      ghost: true,
+                      iconOnly: true,
+                      title: copied ? t('copied') : t('copy'),
+                      icon: copied
+                        ? h(IconCheckSvg)
+                        : (IconCopy ? h(IconCopy, { size: 14 }) : h(IconCheckSvg)),
+                      onClick: async () => { await copy(s.output) }
+                    })
+                  )
                 )
               ),
               treeData
@@ -3195,17 +3295,23 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
                   e.target.value = ''
                 }
               }),
-              h(Btn, {
-                ghost: true,
-                disabled: reading,
-                icon: h(IconFileSvg),
-                onClick: () => fileRef.current && fileRef.current.click()
-              }, reading ? t('readingFile') : t('pickFile')),
-              h(Btn, {
-                ghost: true,
-                icon: h(IconClearSvg),
-                onClick: () => { setValue(''); setName('') }
-              }, t('clear'))
+              h(FieldActions, null,
+                h(Btn, {
+                  ghost: true,
+                  iconOnly: true,
+                  disabled: reading,
+                  title: reading ? t('readingFile') : t('pickFile'),
+                  icon: h(IconFileSvg),
+                  onClick: () => fileRef.current && fileRef.current.click()
+                }),
+                h(Btn, {
+                  ghost: true,
+                  iconOnly: true,
+                  title: t('clear'),
+                  icon: h(IconClearSvg),
+                  onClick: () => { setValue(''); setName('') }
+                })
+              )
             )
           ),
           h('textarea', {
