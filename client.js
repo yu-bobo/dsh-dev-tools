@@ -110,6 +110,17 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function IconChevronSvg(props) {
+      const up = props && props.dir === 'up'
+      return h('svg', {
+        width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true
+      },
+        h('path', { d: up ? 'M4 10.2l4-4 4 4' : 'M4 5.8l4 4 4-4' })
+      )
+    }
+
     // 全部折叠：双层收起三角
     function IconCollapseAllSvg(props) {
       return h('svg', {
@@ -225,7 +236,13 @@ window.__ModuleLoader__.load({
         collapseAll: 'Collapse all',
         jsonKeys: '{n} keys',
         jsonItems: '{n} items',
-        copyPath: 'Copy path'
+        copyPath: 'Copy path',
+        searchJson: 'Search keys and values',
+        searchEmpty: 'No matches',
+        searchPos: '{i}/{n}',
+        searchPrev: 'Previous match',
+        searchNext: 'Next match',
+        resizeSplit: 'Drag to resize the two panes'
       },
       zh: {
         panelLabel: '开发工具',
@@ -304,7 +321,13 @@ window.__ModuleLoader__.load({
         collapseAll: '全部折叠',
         jsonKeys: '{n} 个键',
         jsonItems: '{n} 项',
-        copyPath: '复制路径'
+        copyPath: '复制路径',
+        searchJson: '搜索键或值',
+        searchEmpty: '无匹配',
+        searchPos: '{i}/{n}',
+        searchPrev: '上一处',
+        searchNext: '下一处',
+        resizeSplit: '拖拽调整两侧宽度'
       }
     }
 
@@ -743,14 +766,44 @@ window.__ModuleLoader__.load({
         min-height: 28px;
       }
       .dsh-dt-split {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
         flex: 1;
         min-height: 280px;
+        min-width: 0;
       }
-      @media (max-width: 760px) {
-        .dsh-dt-split { grid-template-columns: 1fr; }
+      .dsh-dt-split-pane {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+      }
+      .dsh-dt-split-pane > .dsh-dt-pane,
+      .dsh-dt-split-pane > .dsh-dt-diff-pane {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+      }
+      .dsh-dt-split-resize {
+        flex: 0 0 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: col-resize;
+        touch-action: none;
+        user-select: none;
+      }
+      .dsh-dt-split-resize::before {
+        content: '';
+        width: 4px;
+        height: 36px;
+        border-radius: 999px;
+        background: var(--dsh-dt-border-strong);
+      }
+      .dsh-dt-split-resize:hover::before,
+      .dsh-dt-split-resize[data-active="1"]::before {
+        background: var(--dsw-alias-brand-primary);
       }
 
       .dsh-dt-btn {
@@ -1100,15 +1153,9 @@ window.__ModuleLoader__.load({
         gap: 10px;
       }
       .dsh-dt-diff-editors {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
         flex: 0 0 auto;
         min-height: 160px;
         max-height: 38%;
-      }
-      @media (max-width: 760px) {
-        .dsh-dt-diff-editors { grid-template-columns: 1fr; max-height: none; }
       }
       .dsh-dt-diff-pane {
         display: flex;
@@ -1319,6 +1366,7 @@ window.__ModuleLoader__.load({
 
       .dsh-dt-json-view {
         flex: 1;
+        min-width: 0;
         min-height: 180px;
         overflow: auto;
         border: 1px solid transparent;
@@ -1330,13 +1378,16 @@ window.__ModuleLoader__.load({
         padding: 10px 12px;
       }
       .dsh-dt-json-line {
-        display: flex;
-        align-items: flex-start;
-        gap: 2px;
+        display: block;
         min-height: 20px;
         white-space: pre-wrap;
-        overflow-wrap: anywhere;
-        word-break: break-word;
+        overflow-wrap: break-word;
+        word-break: normal;
+      }
+      .dsh-dt-json-val {
+        white-space: pre-wrap;
+        overflow-wrap: break-word;
+        word-break: normal;
       }
       .dsh-dt-json-children {
         margin-left: 14px;
@@ -1355,6 +1406,7 @@ window.__ModuleLoader__.load({
         color: var(--dsw-alias-label-secondary);
         cursor: pointer;
         display: inline-grid;
+        vertical-align: top;
         place-items: center;
         border-radius: 4px;
         transition: color .14s var(--dsh-dt-ease), background .14s var(--dsh-dt-ease);
@@ -1377,8 +1429,10 @@ window.__ModuleLoader__.load({
         transform: rotate(90deg);
       }
       .dsh-dt-json-toggle-spacer {
-        flex: 0 0 16px;
+        display: inline-block;
         width: 16px;
+        height: 18px;
+        vertical-align: top;
       }
       .dsh-dt-json-key {
         font-weight: 650;
@@ -1407,8 +1461,7 @@ window.__ModuleLoader__.load({
       .dsh-dt-root[data-scheme="dark"] .dsh-dt-json-val[data-kind="null"] { color: #94a3b8; }
       .dsh-dt-json-path {
         margin-left: 6px;
-        flex: 0 0 auto;
-        align-self: flex-start;
+        vertical-align: top;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -1435,6 +1488,41 @@ window.__ModuleLoader__.load({
       }
       .dsh-dt-json-line:hover .dsh-dt-json-path,
       .dsh-dt-json-path:focus-visible { opacity: 1; }
+
+      .dsh-dt-json-find {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .dsh-dt-json-find .dsh-dt-input {
+        flex: 1;
+        min-width: 0;
+        height: 28px;
+        min-height: 28px;
+      }
+      .dsh-dt-json-find .dsh-dt-meta {
+        flex: 0 0 auto;
+        white-space: nowrap;
+      }
+      .dsh-dt-json-hit {
+        background: #fde68a;
+        color: #1c1917;
+        border-radius: 2px;
+      }
+      .dsh-dt-root[data-scheme="dark"] .dsh-dt-json-hit {
+        background: #a16207;
+        color: #fffbeb;
+      }
+      .dsh-dt-json-line[data-active="1"] {
+        background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+        border-radius: 4px;
+      }
+      .dsh-dt-json-empty {
+        color: var(--dsw-alias-label-secondary);
+        font-size: 12px;
+        padding: 8px 2px;
+      }
     `
 
     function isToolId(id) {
@@ -2463,7 +2551,110 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
       )
     }
 
-    function ToolIO({ t, input, setInput, output, setOutput, error }) {
+    // 按当前栏宽把比例夹在两侧至少 96px
+    function clampSplitRatio(ratio, width) {
+      const safe = typeof ratio === 'number' && ratio > 0 && ratio < 1 ? ratio : 0.5
+      const handleW = 10
+      const inner = Math.max(1, (width || 0) - handleW)
+      if (!(width > handleW + 1)) return safe
+      const min = Math.min(96, inner / 2)
+      const px = Math.min(inner - min, Math.max(min, safe * inner))
+      return px / inner
+    }
+
+    /**
+     * 左右两栏，拖拽中间分隔条调整宽度
+     */
+    function SplitPair({ toolId, splitKey, label, className, left, right }) {
+      const [ratio, setRatio] = useMemState(toolId || 'split', splitKey || 'splitRatio', 0.5)
+      const rootRef = useRef(null)
+      const [boxWidth, setBoxWidth] = useState(0)
+      const safe = clampSplitRatio(ratio, boxWidth)
+
+      useEffect(() => {
+        const el = rootRef.current
+        if (!el || typeof ResizeObserver !== 'function') return undefined
+        const update = () => setBoxWidth(el.getBoundingClientRect().width)
+        update()
+        const ro = new ResizeObserver(update)
+        ro.observe(el)
+        return () => ro.disconnect()
+      }, [])
+
+      const onPointerDown = (e) => {
+        if (e.button !== 0) return
+        e.preventDefault()
+        const root = rootRef.current
+        const handle = e.currentTarget
+        if (!root) return
+        const prevCursor = document.body.style.cursor
+        document.body.style.cursor = 'col-resize'
+        handle.setPointerCapture(e.pointerId)
+        handle.setAttribute('data-active', '1')
+        const move = (ev) => {
+          const rect = root.getBoundingClientRect()
+          const handleW = handle.getBoundingClientRect().width || 10
+          const inner = Math.max(1, rect.width - handleW)
+          const min = Math.min(96, inner / 2)
+          const x = ev.clientX - rect.left - handleW / 2
+          const clamped = Math.min(inner - min, Math.max(min, x))
+          setRatio(clamped / inner)
+        }
+        const up = (ev) => {
+          if (handle.hasPointerCapture(ev.pointerId)) handle.releasePointerCapture(ev.pointerId)
+          handle.removeAttribute('data-active')
+          document.body.style.cursor = prevCursor
+          handle.removeEventListener('pointermove', move)
+          handle.removeEventListener('pointerup', up)
+          handle.removeEventListener('pointercancel', up)
+        }
+        handle.addEventListener('pointermove', move)
+        handle.addEventListener('pointerup', up)
+        handle.addEventListener('pointercancel', up)
+      }
+
+      return h('div', {
+        className: className ? 'dsh-dt-split ' + className : 'dsh-dt-split',
+        ref: rootRef
+      },
+        h('div', {
+          className: 'dsh-dt-split-pane',
+          style: { flexGrow: safe, flexBasis: 0 }
+        }, left),
+        h('div', {
+          className: 'dsh-dt-split-resize',
+          role: 'separator',
+          'aria-orientation': 'vertical',
+          'aria-label': label,
+          'aria-valuenow': Math.round(safe * 100),
+          'aria-valuemin': 15,
+          'aria-valuemax': 85,
+          tabIndex: 0,
+          onPointerDown,
+          onDoubleClick: () => setRatio(0.5),
+          onKeyDown: (e) => {
+            const width = rootRef.current ? rootRef.current.getBoundingClientRect().width : 0
+            const cur = clampSplitRatio(ratio, width)
+            if (e.key === 'ArrowLeft') {
+              e.preventDefault()
+              setRatio(clampSplitRatio(cur - 0.04, width))
+            } else if (e.key === 'ArrowRight') {
+              e.preventDefault()
+              setRatio(clampSplitRatio(cur + 0.04, width))
+            } else if (e.key === 'Home') {
+              e.preventDefault()
+              setRatio(0.5)
+            }
+          }
+        }),
+        h('div', {
+          className: 'dsh-dt-split-pane',
+          style: { flexGrow: 1 - safe, flexBasis: 0 }
+        }, right)
+      )
+    }
+
+    function ToolIO({ t, toolId, input, setInput, output, setOutput, error }) {
       const [copied, setCopied] = useState(false)
       const copy = async (text) => {
         try {
@@ -2482,8 +2673,10 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
       const inCount = (input || '').length
       const outCount = (output || '').length
       return h(React.Fragment, null,
-        h('div', { className: 'dsh-dt-split' },
-          h('div', { className: 'dsh-dt-pane' },
+        h(SplitPair, {
+          toolId,
+          label: t('resizeSplit'),
+          left: h('div', { className: 'dsh-dt-pane' },
             h('div', { className: 'dsh-dt-pane-head' },
               h('div', { className: 'dsh-dt-label' }, t('input')),
               h('div', { className: 'dsh-dt-actions' },
@@ -2507,7 +2700,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
               placeholder: '…'
             })
           ),
-          h('div', { className: 'dsh-dt-pane' },
+          right: h('div', { className: 'dsh-dt-pane' },
             h('div', { className: 'dsh-dt-pane-head' },
               h('div', { className: 'dsh-dt-label' }, t('output')),
               h('div', { className: 'dsh-dt-actions' },
@@ -2541,7 +2734,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
               placeholder: '—'
             })
           )
-        ),
+        }),
         error ? h('div', { className: 'dsh-dt-err' }, error) : null
       )
     }
@@ -2610,6 +2803,19 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
       return out
     }
 
+    const JSON_COLLAPSE_NODES = 40
+    const JSON_COLLAPSE_CHARS = 30000
+
+    // 大文档在首次绘制前收起，避免先挂上整棵树再折叠
+    function collapsedForJson(output) {
+      const text = String(output || '')
+      const data = shouldShowJsonTree(text) ? tryParseJsonTree(text) : null
+      if (!data) return new Set()
+      const containers = collectJsonPaths(data)
+      if (containers.length > JSON_COLLAPSE_NODES || text.length > JSON_COLLAPSE_CHARS) return new Set(containers)
+      return new Set()
+    }
+
     function jsonLeafText(value) {
       if (value === null) return 'null'
       if (typeof value === 'string') return JSON.stringify(value)
@@ -2622,6 +2828,66 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
       if (typeof value === 'number') return 'number'
       if (typeof value === 'boolean') return 'boolean'
       return 'null'
+    }
+
+    function jsonTextIncludes(text, query) {
+      return String(text).toLowerCase().includes(query)
+    }
+
+    // 键名、叶子值是否命中；对照树上实际显示的文本
+    function jsonNodeMatches(name, value, query) {
+      if (!query) return false
+      if (name != null && jsonTextIncludes(JSON.stringify(String(name)), query)) return true
+      if (value === null || typeof value !== 'object') return jsonTextIncludes(jsonLeafText(value), query)
+      return false
+    }
+
+    // 只保留命中节点和它的祖先，不把未命中的子树整棵展开
+    function collectJsonSearch(value, query) {
+      const visible = new Set()
+      const hits = []
+      const q = String(query || '').toLowerCase()
+      const walk = (node, path, name) => {
+        const self = jsonNodeMatches(name, node, q)
+        if (self) hits.push(path)
+        let childHit = false
+        if (node !== null && typeof node === 'object') {
+          if (Array.isArray(node)) {
+            for (let i = 0; i < node.length; i++) {
+              if (walk(node[i], path + '[' + i + ']', null)) childHit = true
+            }
+          } else {
+            const keys = Object.keys(node)
+            for (let i = 0; i < keys.length; i++) {
+              if (walk(node[keys[i]], jsonChildPath(path, keys[i]), keys[i])) childHit = true
+            }
+          }
+        }
+        if (self || childHit) visible.add(path)
+        return self || childHit
+      }
+      walk(value, '$', null)
+      return { visible, hits }
+    }
+
+    function highlightText(text, query) {
+      const src = String(text)
+      if (!query) return src
+      const lower = src.toLowerCase()
+      const q = query.toLowerCase()
+      const parts = []
+      let from = 0
+      let n = 0
+      const maxMarks = 20
+      while (from < src.length && n < maxMarks) {
+        const at = lower.indexOf(q, from)
+        if (at < 0) break
+        if (at > from) parts.push(src.slice(from, at))
+        parts.push(h('mark', { key: 'h' + n++, className: 'dsh-dt-json-hit' }, src.slice(at, at + q.length)))
+        from = at + q.length
+      }
+      if (from < src.length) parts.push(src.slice(from))
+      return parts
     }
 
     /**
@@ -2652,25 +2918,30 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
     /**
      * JSON 树节点：可折叠，并可复制该节点路径
      */
-    function JsonNode({ name, value, path, depth, collapsed, toggle, t, trailingComma }) {
+    function JsonNode({ name, value, path, depth, collapsed, toggle, t, trailingComma, query, visible, activePath }) {
+      if (query && visible && !visible.has(path)) return null
       const isArray = Array.isArray(value)
       const isObject = value !== null && typeof value === 'object'
       const isContainer = isObject
-      const open = isContainer && !collapsed.has(path)
       const keyDepth = String(depth % 4)
       const comma = trailingComma ? h('span', { className: 'dsh-dt-json-comma' }, ',') : null
       const keyEl = name != null
         ? h(React.Fragment, null,
-          h('span', { className: 'dsh-dt-json-key', 'data-depth': keyDepth }, JSON.stringify(String(name))),
+          h('span', { className: 'dsh-dt-json-key', 'data-depth': keyDepth }, highlightText(JSON.stringify(String(name)), query)),
           h('span', { className: 'dsh-dt-json-colon' }, ': ')
         )
         : null
+      const lineProps = {
+        className: 'dsh-dt-json-line',
+        'data-json-path': path,
+        'data-active': path === activePath ? '1' : '0'
+      }
 
       if (!isContainer) {
-        return h('div', { className: 'dsh-dt-json-line' },
+        return h('div', lineProps,
           h('span', { className: 'dsh-dt-json-toggle-spacer' }),
           keyEl,
-          h('span', { className: 'dsh-dt-json-val', 'data-kind': jsonLeafKind(value) }, jsonLeafText(value)),
+          h('span', { className: 'dsh-dt-json-val', 'data-kind': jsonLeafKind(value) }, highlightText(jsonLeafText(value), query)),
           comma,
           h(JsonPathButton, { path, t })
         )
@@ -2679,6 +2950,8 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
       const entries = isArray
         ? value.map((item, i) => ({ name: null, value: item, path: path + '[' + i + ']' }))
         : Object.keys(value).map((key) => ({ name: key, value: value[key], path: jsonChildPath(path, key) }))
+      const shown = query && visible ? entries.filter((entry) => visible.has(entry.path)) : entries
+      const open = !collapsed.has(path) && (!query || shown.length > 0)
       const size = entries.length
       const openBracket = isArray ? '[' : '{'
       const closeBracket = isArray ? ']' : '}'
@@ -2687,7 +2960,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
         : t('jsonKeys').replace('{n}', String(size))
 
       return h(React.Fragment, null,
-        h('div', { className: 'dsh-dt-json-line' },
+        h('div', lineProps,
           h('button', {
             type: 'button',
             className: 'dsh-dt-json-toggle',
@@ -2707,9 +2980,9 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
         ),
         open
           ? h(React.Fragment, null,
-            size
+            shown.length
               ? h('div', { className: 'dsh-dt-json-children' },
-                entries.map((entry, i) =>
+                shown.map((entry, i) =>
                   h(JsonNode, {
                     key: entry.path,
                     name: entry.name,
@@ -2719,7 +2992,10 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
                     collapsed,
                     toggle,
                     t,
-                    trailingComma: i < size - 1
+                    trailingComma: i < shown.length - 1,
+                    query,
+                    visible,
+                    activePath
                   })
                 )
               )
@@ -2735,10 +3011,15 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
     }
 
     /**
-     * JSON 格式化树视图：语法着色 + 对象/数组折叠
+     * JSON 格式化树视图：语法着色、折叠，以及键值搜索
      */
-    function JsonTreeView({ data, collapsed, toggle, t }) {
-      return h('div', { className: 'dsh-dt-json-view' },
+    function JsonTreeView({ data, collapsed, toggle, t, query, visible, activePath, viewRef }) {
+      if (query && visible && !visible.has('$')) {
+        return h('div', { className: 'dsh-dt-json-view', ref: viewRef },
+          h('div', { className: 'dsh-dt-json-empty' }, t('searchEmpty'))
+        )
+      }
+      return h('div', { className: 'dsh-dt-json-view', ref: viewRef },
         h(JsonNode, {
           name: null,
           value: data,
@@ -2747,23 +3028,68 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
           collapsed,
           toggle,
           t,
-          trailingComma: false
+          trailingComma: false,
+          query,
+          visible,
+          activePath
         })
       )
     }
 
     function JsonTool({ t, lang, tool }) {
       const s = useToolState(tool.id)
-      const [collapsed, setCollapsed] = useState(() => new Set())
+      const [collapsed, setCollapsed] = useState(() => collapsedForJson(s.output))
       const [copied, setCopied] = useState(false)
+      const [query, setQuery] = useState('')
+      const [hitIndex, setHitIndex] = useState(0)
+      const [seenOutput, setSeenOutput] = useState(s.output)
+      const [seenQuery, setSeenQuery] = useState('')
+      const viewRef = useRef(null)
       const treeData = useMemo(
         () => (shouldShowJsonTree(s.output) ? tryParseJsonTree(s.output) : null),
         [s.output]
       )
+      const queryText = query.trim()
+      const containerPaths = useMemo(
+        () => (treeData ? collectJsonPaths(treeData) : []),
+        [treeData]
+      )
+      const largeTree = containerPaths.length > JSON_COLLAPSE_NODES || String(s.output).length > JSON_COLLAPSE_CHARS
+      const search = useMemo(
+        () => (treeData && queryText ? collectJsonSearch(treeData, queryText) : null),
+        [treeData, queryText]
+      )
+      const hits = search ? search.hits : []
+      const activePath = hits.length ? hits[Math.min(hitIndex, hits.length - 1)] : ''
+
+      // 同一轮渲染就用收起后的集合，避免大文档先画出整棵树
+      let collapsedView = collapsed
+      if (seenOutput !== s.output || seenQuery !== queryText) {
+        const outputChanged = seenOutput !== s.output
+        if (outputChanged) setSeenOutput(s.output)
+        if (seenQuery !== queryText) setSeenQuery(queryText)
+        setHitIndex(0)
+        collapsedView = outputChanged ? collapsedForJson(s.output) : new Set(collapsed)
+        if (queryText && search) {
+          for (const path of search.visible) collapsedView.delete(path)
+        }
+        setCollapsed(collapsedView)
+      }
 
       useEffect(() => {
-        setCollapsed(new Set())
-      }, [s.output])
+        const root = viewRef.current
+        if (!root || !activePath) return
+        let el = null
+        try {
+          const escaped = window.CSS && CSS.escape
+            ? CSS.escape(activePath)
+            : activePath.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+          el = root.querySelector('[data-json-path="' + escaped + '"]')
+        } catch {
+          el = null
+        }
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' })
+      }, [activePath])
 
       const togglePath = useCallback((path) => {
         setCollapsed((prev) => {
@@ -2774,12 +3100,22 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
         })
       }, [])
 
-      const allExpanded = collapsed.size === 0
+      const rootOpen = !collapsedView.has('$')
+      const showCollapse = largeTree ? rootOpen : collapsedView.size === 0
       const toggleExpandAll = useCallback(() => {
         if (!treeData) return
-        if (collapsed.size === 0) setCollapsed(new Set(collectJsonPaths(treeData)))
+        if (largeTree) {
+          if (rootOpen) setCollapsed(new Set(containerPaths))
+          else setCollapsed((prev) => {
+            const next = new Set(prev)
+            next.delete('$')
+            return next
+          })
+          return
+        }
+        if (showCollapse) setCollapsed(new Set(containerPaths))
         else setCollapsed(new Set())
-      }, [treeData, collapsed])
+      }, [treeData, largeTree, rootOpen, showCollapse, containerPaths])
 
       const copy = async (text) => {
         try {
@@ -2801,10 +3137,21 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
         s.setInput('')
         s.setOutput('')
         setCollapsed(new Set())
+        setQuery('')
+      }
+
+      const stepHit = (dir) => {
+        setHitIndex((i) => {
+          if (!hits.length) return 0
+          return (i + dir + hits.length) % hits.length
+        })
       }
 
       const inCount = (s.input || '').length
       const outCount = (s.output || '').length
+      const searchPos = hits.length
+        ? t('searchPos').replace('{i}', String(Math.min(hitIndex, hits.length - 1) + 1)).replace('{n}', String(hits.length))
+        : t('searchEmpty')
 
       return h(ToolShell, {
         tool, lang, t,
@@ -2826,8 +3173,10 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
           }, t('validate'))
         ],
         children: h(React.Fragment, null,
-          h('div', { className: 'dsh-dt-split' },
-            h('div', { className: 'dsh-dt-pane' },
+          h(SplitPair, {
+            toolId: tool.id,
+            label: t('resizeSplit'),
+            left: h('div', { className: 'dsh-dt-pane' },
               h('div', { className: 'dsh-dt-pane-head' },
                 h('div', { className: 'dsh-dt-label' }, t('input')),
                 h('div', { className: 'dsh-dt-actions' },
@@ -2851,7 +3200,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
                 placeholder: '…'
               })
             ),
-            h('div', { className: 'dsh-dt-pane' },
+            right: h('div', { className: 'dsh-dt-pane' },
               h('div', { className: 'dsh-dt-pane-head' },
                 h('div', { className: 'dsh-dt-label' }, t('output')),
                 h('div', { className: 'dsh-dt-actions' },
@@ -2862,8 +3211,8 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
                         ghost: true,
                         iconOnly: true,
                         key: 'toggle-fold',
-                        title: allExpanded ? t('collapseAll') : t('expandAll'),
-                        icon: allExpanded ? h(IconCollapseAllSvg) : h(IconExpandAllSvg),
+                        title: showCollapse ? t('collapseAll') : t('expandAll'),
+                        icon: showCollapse ? h(IconCollapseAllSvg) : h(IconExpandAllSvg),
                         onClick: toggleExpandAll
                       })
                       : null,
@@ -2887,7 +3236,64 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
                 )
               ),
               treeData
-                ? h(JsonTreeView, { data: treeData, collapsed, toggle: togglePath, t })
+                ? h('div', { className: 'dsh-dt-json-find' },
+                  h('input', {
+                    className: 'dsh-dt-input',
+                    type: 'text',
+                    value: query,
+                    placeholder: t('searchJson'),
+                    'aria-label': t('searchJson'),
+                    spellCheck: false,
+                    onChange: (e) => {
+                      setQuery(e.target.value)
+                      setHitIndex(0)
+                    },
+                    onKeyDown: (e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        stepHit(e.shiftKey ? -1 : 1)
+                      } else if (e.key === 'Escape') {
+                        setQuery('')
+                        setHitIndex(0)
+                      }
+                    }
+                  }),
+                  queryText
+                    ? h('span', { className: 'dsh-dt-meta' }, searchPos)
+                    : null,
+                  queryText
+                    ? h(FieldActions, null,
+                      h(Btn, {
+                        ghost: true,
+                        iconOnly: true,
+                        disabled: hits.length < 2,
+                        title: t('searchPrev'),
+                        icon: h(IconChevronSvg, { dir: 'up' }),
+                        onClick: () => stepHit(-1)
+                      }),
+                      h(Btn, {
+                        ghost: true,
+                        iconOnly: true,
+                        disabled: hits.length < 2,
+                        title: t('searchNext'),
+                        icon: h(IconChevronSvg, { dir: 'down' }),
+                        onClick: () => stepHit(1)
+                      })
+                    )
+                    : null
+                )
+                : null,
+              treeData
+                ? h(JsonTreeView, {
+                  data: treeData,
+                  collapsed: collapsedView,
+                  toggle: togglePath,
+                  t,
+                  query: queryText,
+                  visible: search ? search.visible : null,
+                  activePath,
+                  viewRef
+                })
                 : h('textarea', {
                   className: 'dsh-dt-textarea',
                   'data-out': '1',
@@ -2897,7 +3303,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
                   placeholder: '—'
                 })
             )
-          ),
+          }),
           s.error ? h('div', { className: 'dsh-dt-err' }, s.error) : null
         )
       })
@@ -2932,7 +3338,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
             onClick: () => s.run(() => runTool({ tool: 'timestamp', action: 'to_unix', input: s.input, unit }))
           }, t('toUnix'))
         ],
-        children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
+        children: h(ToolIO, { t, toolId: tool.id, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
       })
     }
 
@@ -2954,7 +3360,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
             onClick: () => s.run(() => runTool({ tool: 'uuid', action: 'v4', count }))
           }, t('generate'))
         ],
-        children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
+        children: h(ToolIO, { t, toolId: tool.id, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
       })
     }
 
@@ -2980,7 +3386,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
             }))
           }, mode === 'hex' ? t('fromHex') : t('decode'))
         ],
-        children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
+        children: h(ToolIO, { t, toolId: tool.id, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
       })
     }
 
@@ -3025,7 +3431,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
             }))
           }, t('run'))
         ],
-        children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
+        children: h(ToolIO, { t, toolId: tool.id, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
       })
     }
 
@@ -3052,7 +3458,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
             onClick: () => s.run(() => runTool({ tool: 'aes', action: 'decrypt', input: s.input, key }))
           }, t('decrypt'))
         ],
-        children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
+        children: h(ToolIO, { t, toolId: tool.id, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
       })
     }
 
@@ -3061,7 +3467,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
       return h(ToolShell, {
         tool, lang, t,
         actions: [h(Btn, { primary: true, key: 'd', onClick: () => s.run(() => runTool({ tool: 'jwt', action: 'decode', input: s.input })) }, t('decode'))],
-        children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
+        children: h(ToolIO, { t, toolId: tool.id, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
       })
     }
 
@@ -3079,7 +3485,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
           h(Btn, { key: 'l', onClick: act('lower') }, 'lower'),
           h(Btn, { key: 't', onClick: act('title') }, 'Title')
         ],
-        children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
+        children: h(ToolIO, { t, toolId: tool.id, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
       })
     }
 
@@ -3116,7 +3522,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
             }))
           }, t('run'))
         ],
-        children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
+        children: h(ToolIO, { t, toolId: tool.id, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
       })
     }
 
@@ -3134,7 +3540,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
             onClick: () => s.run(() => runTool({ tool: 'query-string', action: 'stringify', input: s.input }))
           }, t('stringify'))
         ],
-        children: h(ToolIO, { t, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
+        children: h(ToolIO, { t, toolId: tool.id, input: s.input, setInput: s.setInput, output: s.output, setOutput: s.setOutput, error: s.error })
       })
     }
 
@@ -3404,10 +3810,14 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
             : null
         ),
         children: h('div', { className: 'dsh-dt-diff-layout' },
-          h('div', { className: 'dsh-dt-diff-editors' },
-            renderPane('a'),
-            renderPane('b')
-          ),
+          h(SplitPair, {
+            toolId: tool.id,
+            splitKey: 'editorSplit',
+            label: t('resizeSplit'),
+            className: 'dsh-dt-diff-editors',
+            left: renderPane('a'),
+            right: renderPane('b')
+          }),
           h('div', {
             className: 'dsh-dt-diff-view',
             key: 'diff-' + committed.left.length + '-' + committed.right.length + '-' + result.added + '-' + result.removed + '-' + (identical ? 'same' : 'chg')
@@ -3707,6 +4117,7 @@ var foldDiffLines = __DSH_DT_KERNEL__.foldDiffLines;
         ],
         children: h(ToolIO, {
           t,
+          toolId: tool.id,
           input: s.input,
           setInput: s.setInput,
           output: s.output,
