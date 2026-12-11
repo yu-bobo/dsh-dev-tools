@@ -34,7 +34,7 @@ dsh plugin --profile desktop add dsh-developer-tools
 
 翻译走宿主当前默认模型（账号登录一般是 `deepseek-account`），不另备翻译密钥，会消耗 token。侧栏与 `devtools_translate` 共用 `POST /dev-tools/translate`。单次最多 12000 字。
 
-JSON 格式化结果是可折叠树，节点上可以复制路径（`$.user.name`、`$.items[0]`）。
+JSON 格式化结果是可折叠树，可搜索键和值，节点上可以复制路径（`$.user.name`、`$.items[0]`）。大文档默认折叠。左右两栏可以拖拽调整宽度。
 
 纯本地工具（JSON 格式化、Hash、AES、Diff 等）只有一份实现：`src/core/kernel.ts`。侧栏构建时嵌入它，Agent 的 `devtools_run` 调用同一份。JSON↔YAML 依赖 `yaml` 包，只在宿主执行。AES 口令只参与当场计算，不写入配置。
 
